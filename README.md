@@ -27,7 +27,7 @@ The brief designs around four personas:
 | Design file (flows, wireframes, components, touchpoints) | [Figma](https://www.figma.com/design/wXEn0xprE5AeVIGjOo5woY) |
 | Personas board | [FigJam](https://www.figma.com/board/n7kpG7TRwavx8gVo1f2WZP) |
 | Text check-in script | [Claude artifact](https://claude.ai/artifact/8MuZJ9oWu9yQ9nFMvSNLDr) |
-| Partner adoption plan: state agencies that could put Back By to use, with COTREX as lead partner | [Claude artifact](https://claude.ai/artifact/8CFoUpAhujbcsFUdD23GZ4) |
+| Adoption guide for Colorado state agencies (COTREX as lead partner) | [Claude artifact](https://claude.ai/artifact/8CFoUpAhujbcsFUdD23GZ4) |
 
 The links may need you to be signed in with access.
 
