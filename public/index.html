@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Due Back</title>
+  <meta name="description" content="Say when you'll be back. If you don't check in, Due Back checks on you.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header>
+    <p class="poc-banner">Practice version. Texts and responder alerts are simulated. In an emergency, call 911.</p>
+    <div class="topbar">
+      <a class="brand" href="#/">Due Back</a>
+      <a class="help-link" href="#/help">Get help</a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <noscript><p>Due Back needs JavaScript to plan and track a trip.</p></noscript>
+  </main>
+  <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>
