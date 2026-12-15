@@ -76,6 +76,18 @@ Settings: `PORT` (default 3000) and `DATABASE_PATH` (default `due-back.db`).
 
 To install it on a phone, the app has to be served over HTTPS (any host does this). Then use "Add to Home Screen" in Safari, or "Install app" in Chrome.
 
+### Host it on Railway
+
+The server must stay on all the time, because its clock runs escalation. Hosts that sleep when idle would make steps run late or not at all.
+
+1. Sign up at railway.com on the Hobby plan and connect GitHub.
+2. New project, Deploy from GitHub repo, pick this repo and branch.
+3. Add a volume to the service, mounted at `/data`.
+4. Add the variable `DATABASE_PATH=/data/due-back.db`.
+5. Under Networking, generate a domain. Open it on your phone and add it to the home screen.
+
+`railway.json` sets the start command, a health check and restart on failure.
+
 ### Stack, and why
 
 - **Node.js with no framework and no packages.** The server is about 600 lines across `server/`. Nothing to install, nothing to update, nothing to break.
