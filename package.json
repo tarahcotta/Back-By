@@ -1,0 +1,14 @@
+{
+  "name": "due-back",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Due Back proof of concept: plan a trip, check in, and a server-side clock that runs simulated escalation.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "tokens": "node scripts/build-tokens.mjs",
+    "contrast": "node scripts/check-contrast.mjs"
+  }
+}

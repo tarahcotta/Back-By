@@ -2,7 +2,7 @@
 
 A trip check-in app concept for Colorado. You say when you'll be back. If you don't check in by then, Due Back escalates in stages, first to someone you trust and then, if needed, to the responder most likely to help.
 
-This is a UX/HCI design project. There is no app code yet.
+This is a UX/HCI design project. A working proof of concept of the core hiker loop is in this repo: see [Proof of concept](#proof-of-concept).
 
 ## Who it's for
 
@@ -35,7 +35,7 @@ The links may need you to be signed in with access.
 
 ## Status
 
-Research and design phase.
+Research and design phase, with a working proof of concept of the hiker loop.
 
 - The hiker flow is drafted at mid-fidelity. The responder, walk-home and teen flows are still to come.
 - The text check-in will be tested Wizard of Oz style, with no real phone number yet.
@@ -45,6 +45,61 @@ Open questions:
 - Facts to verify before relying on them: how Colorado search and rescue works, the CORSAR card, Denver's STAR program, Safe2Tell, legal rules for minors, and text-to-911 coverage across Colorado counties.
 - Name: the product is now called Due Back (renamed on 15 December 2026). The earlier name, "Back By", clashed with "Back by Dark: Hunting Safety" on Google Play. A name screening found no trademark conflict for "Due Back" in classes 009 or 042 and no app with that name in either store. A full clearance search is still needed before launch, and dueback.com is taken.
 
+## Proof of concept
+
+A web app you can install on a phone. It proves the core hiker loop end to end:
+
+1. **Plan a trip.** Back-by time (the only required field), starting point, a contact, and your own name and number.
+2. **Check the plan.** "Who will check on you" shows each escalation step with its clock time and the likely responder.
+3. **Start the trip** and watch it run: time left, "I'm safe", "Add 30 minutes" and "Add 1 hour".
+4. **End it with "I'm safe".** Escalation stops, anyone already texted is told, and a "Reopen trip" button stays for 5 minutes. Reopening alerts nobody. After 5 minutes the plan and its messages are deleted.
+5. **If you're late,** the server-side clock runs the five steps from the brief, even if the phone is off: grace period, reminder, text to contact, automated call, hand-off to responders. With no starting point, responders are never alerted and the contact is told why.
+
+A **practice trip** runs the steps 1 minute apart so you can watch the whole thing.
+
+### What's simulated
+
+Nothing real is sent. Every text and call is written to the trip's message log, shown on the **Simulated texts** screen with its character count. You can reply SAFE or REOPEN as the hiker, or 1 as the contact. The **Simulated responder screen** shows the trip packet a county team would get, under a banner saying nobody at search and rescue or 911 was contacted. The only real action is "Call 911" on the Get help screen, which opens the phone's dialer.
+
+### Run it
+
+Needs Node.js 22.13 or later. There are no packages to install.
+
+```sh
+npm start          # http://localhost:3000
+npm test           # escalation, undo, deletion and text-length tests
+npm run contrast   # WCAG AA check of every color pair, Light and Dark
+npm run tokens     # rebuild public/tokens.css from design/tokens.json
+```
+
+Settings: `PORT` (default 3000) and `DATABASE_PATH` (default `due-back.db`).
+
+To install it on a phone, the app has to be served over HTTPS (any host does this). Then use "Add to Home Screen" in Safari, or "Install app" in Chrome.
+
+### Stack, and why
+
+- **Node.js with no framework and no packages.** The server is about 600 lines across `server/`. Nothing to install, nothing to update, nothing to break.
+- **SQLite, built into Node** (`node:sqlite`). One file on disk. Enough for thousands of trips.
+- **Plain HTML, CSS and JavaScript, no build step.** The app is a progressive web app: it installs to the home screen and opens with no signal. Any designer can read and edit it.
+- **The server-side clock** is a 5-second loop that runs every due step for every active trip. Each step runs once, because the trip records how far it got. If the server restarts, it catches up.
+- **State-Complete tokens** come straight from `design/tokens.json`, in the touch size mode, with Light and Dark following the phone's setting. Inter isn't bundled yet, so the app uses the system font.
+
+### Left out on purpose
+
+Teen setup, trusted friends, groups, the full responder console, walk-home timings, the offline "plan ahead" and late-sync rules, location, push notifications, accounts, real texts and real calls. Phone numbers are US 10-digit only. Contacts are not asked to opt in yet: that's needed before any real text is sent.
+
+### Known gaps
+
+- If the server is down past several steps, it runs all of them at once when it comes back, instead of spacing them out.
+- Reopening a trip after the contact was told "safe" lets later steps run again with no new explanation to the contact.
+- Trailhead counties in `server/trailheads.js` are a sample list to verify.
+
 ## What's in this repo
 
-This README for now. Research notes, exports and prototypes will go here as the work moves forward.
+| Path | What |
+| --- | --- |
+| `server/` | API, server-side clock, text templates, SQLite storage |
+| `public/` | The phone app, service worker and icons |
+| `public/shared/stages.js` | The five escalation steps and their timings, used by both sides |
+| `design/tokens.json` | State-Complete design tokens |
+| `test/` | Tests for escalation, undo, deletion and text length |
