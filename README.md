@@ -4,6 +4,8 @@ A trip check-in app concept for Colorado. You say when you'll be back. If you do
 
 This is a UX/HCI design project. A working proof of concept of the core hiker loop is in this repo: see [Proof of concept](#proof-of-concept).
 
+**Try it live: [duebackco.org](https://www.duebackco.org).** It is a working web app, but every text, call and responder hand-off is simulated. Nothing real is sent.
+
 ## Who it's for
 
 The brief designs around four personas:
@@ -23,6 +25,7 @@ The brief designs around four personas:
 
 | What | Link |
 | --- | --- |
+| Live proof of concept (texts, calls and responder hand-off are simulated) | [duebackco.org](https://www.duebackco.org) |
 | Project brief | [Claude artifact](https://claude.ai/artifact/5F6PszRnQd6avA84dF2sFT) |
 | Design file (flows, wireframes, components, touchpoints) | [Figma](https://www.figma.com/design/wXEn0xprE5AeVIGjOo5woY) |
 | Personas board | [FigJam](https://www.figma.com/board/n7kpG7TRwavx8gVo1f2WZP) |
@@ -47,7 +50,7 @@ Open questions:
 
 ## Proof of concept
 
-A web app you can install on a phone. It proves the core hiker loop end to end:
+Live at [duebackco.org](https://www.duebackco.org). A web app you can install on a phone. It proves the core hiker loop end to end:
 
 1. **Plan a trip.** Back-by time (the only required field), starting point, a contact, and your own name and number.
 2. **Check the plan.** "Who will check on you" shows each escalation step with its clock time and the likely responder.
