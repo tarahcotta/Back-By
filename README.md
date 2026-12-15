@@ -1,6 +1,6 @@
-# Back By
+# Back By Colorado
 
-A trip check-in app concept for Colorado. You say when you'll be back. If you don't check in by then, Back By escalates in stages, first to someone you trust and then, if needed, to the responder most likely to help.
+A trip check-in app concept for Colorado. You say when you'll be back. If you don't check in by then, Back By Colorado escalates in stages, first to someone you trust and then, if needed, to the responder most likely to help.
 
 This is a UX/HCI design project. There is no app code yet.
 
@@ -43,7 +43,7 @@ Research and design phase.
 Open questions:
 
 - Facts to verify before relying on them: how Colorado search and rescue works, the CORSAR card, Denver's STAR program, Safe2Tell, legal rules for minors, and text-to-911 coverage across Colorado counties.
-- "Back By" still needs an App Store search and a trademark check.
+- Name: the product was renamed from "Back By" to "Back By Colorado" because Google Play already has "Back by Dark: Hunting Safety", a check-in app in the same category with a near-identical name. "Back By Colorado" still needs a trademark check and an App Store and Google Play search, since the core words still overlap.
 
 ## What's in this repo
 
