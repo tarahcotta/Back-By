@@ -43,7 +43,7 @@ Research and design phase.
 Open questions:
 
 - Facts to verify before relying on them: how Colorado search and rescue works, the CORSAR card, Denver's STAR program, Safe2Tell, legal rules for minors, and text-to-911 coverage across Colorado counties.
-- Name: the product was renamed from "BackBy" to "BackBy CO" because Google Play already has "Back by Dark: Hunting Safety", a check-in app in the same category with a near-identical name. "BackBy CO" still needs a trademark check and an App Store and Google Play search, since the core words still overlap.
+- Name: the product was renamed from "Back By" to "BackBy CO" because Google Play already has "Back by Dark: Hunting Safety", a check-in app in the same category with a near-identical name. "BackBy CO" still needs a trademark check and an App Store and Google Play search, since the core words still overlap.
 
 ## What's in this repo
 
