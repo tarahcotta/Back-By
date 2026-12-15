@@ -71,11 +71,14 @@ export function validatePlan(input, now) {
   };
 }
 
-function record(store, trip, now, kind, party, body, data) {
-  store.addEvent(trip.id, { at: now, kind, party, body, data });
-}
+// Every store call below is async. Functions that change a trip take the
+// trip's id, lock it inside a transaction and work on the locked copy, so
+// the cron and the phone can't both act on one trip at once.
 
-export function createTrip(store, input, now) {
+const record = (tx, trip, now, kind, party, body, data) =>
+  tx.addEvent(trip.id, { at: now, kind, party, body, data });
+
+export async function createTrip(store, input, now) {
   const plan = validatePlan(input, now);
   const token = randomBytes(24).toString('base64url');
   const trip = {
@@ -90,16 +93,16 @@ export function createTrip(store, input, now) {
     contactTold: false,
     ...plan,
   };
-  store.transaction(() => {
-    store.insert(trip);
-    record(store, trip, now, 'note', 'system', 'Trip started.');
-    if (trip.hikerPhone) record(store, trip, now, 'text', 'hiker', texts.tripSaved(trip, now));
+  await store.transaction(async (tx) => {
+    await tx.insert(trip);
+    await record(tx, trip, now, 'note', 'system', 'Trip started.');
+    if (trip.hikerPhone) await record(tx, trip, now, 'text', 'hiker', texts.tripSaved(trip, now));
   });
   return { trip, token };
 }
 
-function responderPacket(trip, store, now) {
-  const tried = store.events(trip.id)
+async function responderPacket(tx, trip, now) {
+  const tried = (await tx.events(trip.id))
     .filter((e) => e.kind === 'text' || e.kind === 'call')
     .map((e) => `${formatTime(e.at, now, trip.timeZone)}: ${e.kind === 'call' ? 'Called' : 'Texted'} ${e.party === 'hiker' ? 'the hiker' : 'the contact'}`);
   return {
@@ -117,127 +120,156 @@ function responderPacket(trip, store, now) {
   };
 }
 
-function runStage(store, trip, stage, now) {
+async function runStage(tx, trip, stage, now) {
   switch (stage.key) {
     case 'overdue':
-      record(store, trip, now, 'note', 'system', 'Back-by time passed. Grace period started. Nothing sent.');
+      await record(tx, trip, now, 'note', 'system', 'Back-by time passed. Grace period started. Nothing sent.');
       break;
     case 'nudge':
-      record(store, trip, now, 'note', 'system', 'Reminder shown in the app.');
-      if (trip.hikerPhone) record(store, trip, now, 'text', 'hiker', texts.nudge(trip, now));
+      await record(tx, trip, now, 'note', 'system', 'Reminder shown in the app.');
+      if (trip.hikerPhone) await record(tx, trip, now, 'text', 'hiker', texts.nudge(trip, now));
       break;
     case 'contact':
       if (trip.contactPhone) {
-        record(store, trip, now, 'text', 'contact', texts.contactAlert(trip, now));
+        await record(tx, trip, now, 'text', 'contact', texts.contactAlert(trip, now));
         trip.contactTold = true;
       } else {
-        record(store, trip, now, 'note', 'system', 'No contact to text. Step skipped.');
+        await record(tx, trip, now, 'note', 'system', 'No contact to text. Step skipped.');
       }
       break;
     case 'call':
       if (trip.hikerPhone) {
-        record(store, trip, now, 'call', 'hiker', `Automated call to ${formatPhone(trip.hikerPhone)}. Simulated, so no answer.`);
+        await record(tx, trip, now, 'call', 'hiker', `Automated call to ${formatPhone(trip.hikerPhone)}. Simulated, so no answer.`);
       } else {
-        record(store, trip, now, 'note', 'system', 'No phone number to call. Step skipped.');
+        await record(tx, trip, now, 'note', 'system', 'No phone number to call. Step skipped.');
       }
       break;
     case 'responders':
       if (trip.startName) {
-        record(store, trip, now, 'responder', 'responder',
+        await record(tx, trip, now, 'responder', 'responder',
           'Trip plan handed to responders. Simulated: nobody at search and rescue or 911 was contacted.',
-          responderPacket(trip, store, now));
-        if (trip.contactPhone) record(store, trip, now, 'text', 'contact', texts.contactResponders(trip));
+          await responderPacket(tx, trip, now));
+        if (trip.contactPhone) await record(tx, trip, now, 'text', 'contact', texts.contactResponders(trip));
       } else {
-        record(store, trip, now, 'note', 'system', 'No starting point, so search and rescue was not alerted.');
-        if (trip.contactPhone) record(store, trip, now, 'text', 'contact', texts.contactNoResponders(trip));
+        await record(tx, trip, now, 'note', 'system', 'No starting point, so search and rescue was not alerted.');
+        if (trip.contactPhone) await record(tx, trip, now, 'text', 'contact', texts.contactNoResponders(trip));
       }
       break;
   }
   trip.stage = stage.n;
 }
 
-// The server-side clock. Runs every due step for every active trip, then
-// deletes trips whose undo window has closed. Safe to call as often as you
-// like: each step runs once, because trip.stage records how far it got.
-export function tick(store, now) {
-  for (const trip of store.active()) {
+// Runs every step that is due for one trip. Each step runs once, because
+// trip.stage records how far it got and the row is locked while it runs.
+export async function advanceTrip(store, id, now) {
+  return store.transaction(async (tx) => {
+    const trip = await tx.lock(id);
+    if (!trip || trip.status !== 'active') return trip;
     const due = STAGES.filter((s) => s.n > trip.stage && stageDueAt(trip, s) <= now);
-    if (!due.length) continue;
-    store.transaction(() => {
-      for (const stage of due) runStage(store, trip, stage, now);
-      store.save(trip);
-    });
-  }
-  for (const id of store.expired(now)) store.remove(id);
+    if (!due.length) return trip;
+    for (const stage of due) await runStage(tx, trip, stage, now);
+    await tx.save(trip);
+    return trip;
+  });
 }
 
-export function markSafe(store, trip, now) {
-  if (trip.status !== 'active') return trip;
-  store.transaction(() => {
-    trip.status = 'safe';
-    trip.safeAt = now;
-    trip.deleteAt = now + UNDO_MINUTES * MINUTE;
-    record(store, trip, now, 'note', 'system', 'Checked in safe. All alerts stopped.');
-    if (trip.contactTold) record(store, trip, now, 'text', 'contact', texts.contactSafe(trip, now));
-    if (trip.stage >= 5 && trip.startName) {
-      record(store, trip, now, 'responder', 'responder',
-        `Stand down: ${nameOf(trip)} checked in safe. Simulated.`, null);
-    }
-    if (trip.hikerPhone) record(store, trip, now, 'text', 'hiker', texts.hikerSafe());
-    store.save(trip);
-  });
+// The server-side clock. On Vercel a cron calls this once a minute; every
+// API request calls it for its own trip too, so an open app stays current
+// between cron runs.
+export async function tick(store, now) {
+  for (const id of await store.dueTripIds(now)) await advanceTrip(store, id, now);
+  await store.deleteExpired(now);
+}
+
+// Loads a trip for a request: deletes it if its undo window closed, and
+// runs any steps that are due.
+export async function loadTrip(store, id, now) {
+  const trip = await store.get(id);
+  if (!trip) return null;
+  if (trip.status === 'safe' && trip.deleteAt <= now) {
+    await store.deleteExpired(now);
+    return null;
+  }
+  if (trip.status === 'active' && trip.backBy <= now) return advanceTrip(store, id, now);
   return trip;
+}
+
+// Runs fn on the locked trip and saves it. fn returns false when the
+// action doesn't apply (for example, reopening after the window closed).
+function change(store, id, fn) {
+  return store.transaction(async (tx) => {
+    const trip = await tx.lock(id);
+    if (!trip) return null;
+    const ok = await fn(tx, trip);
+    if (ok === false) return null;
+    await tx.save(trip);
+    return trip;
+  });
+}
+
+async function applySafe(tx, trip, now) {
+  if (trip.status !== 'active') return false;
+  trip.status = 'safe';
+  trip.safeAt = now;
+  trip.deleteAt = now + UNDO_MINUTES * MINUTE;
+  await record(tx, trip, now, 'note', 'system', 'Checked in safe. All alerts stopped.');
+  if (trip.contactTold) await record(tx, trip, now, 'text', 'contact', texts.contactSafe(trip, now));
+  if (trip.stage >= 5 && trip.startName) {
+    await record(tx, trip, now, 'responder', 'responder', `Stand down: ${nameOf(trip)} checked in safe. Simulated.`, null);
+  }
+  if (trip.hikerPhone) await record(tx, trip, now, 'text', 'hiker', texts.hikerSafe());
+  return true;
 }
 
 // Undo for a mistaken "I'm safe". Sends nothing to anyone.
-export function reopen(store, trip, now) {
-  if (trip.status !== 'safe' || now >= trip.deleteAt) return null;
-  store.transaction(() => {
-    trip.status = 'active';
-    trip.safeAt = null;
-    trip.deleteAt = null;
-    record(store, trip, now, 'note', 'system', 'Trip reopened. Nobody was alerted.');
-    store.save(trip);
-  });
-  return trip;
+async function applyReopen(tx, trip, now) {
+  if (trip.status !== 'safe' || now >= trip.deleteAt) return false;
+  trip.status = 'active';
+  trip.safeAt = null;
+  trip.deleteAt = null;
+  await record(tx, trip, now, 'note', 'system', 'Trip reopened. Nobody was alerted.');
+  return true;
 }
+
+export const markSafe = (store, id, now) => change(store, id, (tx, t) => applySafe(tx, t, now));
+export const reopen = (store, id, now) => change(store, id, (tx, t) => applyReopen(tx, t, now));
 
 export const ADD_TIME_CHOICES = [30, 60, 120];
 
-export function addTime(store, trip, minutes, now) {
-  if (trip.status !== 'active') return null;
+export function addTime(store, id, minutes, now) {
   if (!ADD_TIME_CHOICES.includes(minutes)) throw new InputError({ minutes: 'Choose 30 minutes, 1 hour or 2 hours.' });
-  store.transaction(() => {
+  return change(store, id, async (tx, trip) => {
+    if (trip.status !== 'active') return false;
     trip.backBy = Math.max(trip.backBy, now) + minutes * MINUTE;
     trip.stage = 0;
-    record(store, trip, now, 'note', 'system', `Added time. New back-by time ${formatTime(trip.backBy, now, trip.timeZone)}.`);
-    if (trip.contactTold) record(store, trip, now, 'text', 'contact', texts.contactMoreTime(trip, now));
-    store.save(trip);
+    await record(tx, trip, now, 'note', 'system', `Added time. New back-by time ${formatTime(trip.backBy, now, trip.timeZone)}.`);
+    if (trip.contactTold) await record(tx, trip, now, 'text', 'contact', texts.contactMoreTime(trip, now));
+    return true;
   });
-  return trip;
 }
 
 // A simulated text reply, typed on the "Simulated texts" screen.
 // Hiker: SAFE ends the trip, REOPEN undoes it. Contact: any reply is added
 // to the trip plan for responders; it never pauses escalation.
-export function receiveReply(store, trip, from, body, now) {
+export function receiveReply(store, id, from, body, now) {
   const text = String(body || '').trim().slice(0, 160);
   if (!text) throw new InputError({ body: 'Type a reply.' });
-  record(store, trip, now, 'reply', from, text);
-  const word = text.toUpperCase();
-  if (from === 'hiker') {
-    if (word === 'SAFE') return markSafe(store, trip, now);
-    if (word === 'REOPEN') return reopen(store, trip, now) || trip;
-    return trip;
-  }
-  trip.contactReply = text;
-  store.save(trip);
-  record(store, trip, now, 'text', 'contact', texts.contactThanks());
-  return trip;
+  return change(store, id, async (tx, trip) => {
+    await record(tx, trip, now, 'reply', from, text);
+    const word = text.toUpperCase();
+    if (from === 'hiker') {
+      if (word === 'SAFE') await applySafe(tx, trip, now);
+      else if (word === 'REOPEN') await applyReopen(tx, trip, now);
+      return true;
+    }
+    trip.contactReply = text;
+    await record(tx, trip, now, 'text', 'contact', texts.contactThanks());
+    return true;
+  });
 }
 
 // What the app sees. Never includes the token hash.
-export function publicTrip(store, trip, now) {
+export async function publicTrip(store, trip, now) {
   const { tokenHash, ...rest } = trip;
   return {
     ...rest,
@@ -246,6 +278,6 @@ export function publicTrip(store, trip, now) {
       n: s.n, key: s.key, title: s.title, detail: s.detail,
       dueAt: stageDueAt(trip, s), done: trip.stage >= s.n,
     })),
-    events: store.events(trip.id),
+    events: await store.events(trip.id),
   };
 }

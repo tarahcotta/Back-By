@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  createTrip, markSafe, reopen, addTime, receiveReply, publicTrip, tick,
+  createTrip, markSafe, reopen, addTime, receiveReply, publicTrip, loadTrip,
   checkToken, InputError,
 } from './trips.js';
 import { TRAILHEADS } from './trailheads.js';
@@ -30,6 +30,13 @@ const json = (res, status, data) =>
   send(res, status, JSON.stringify(data), { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
 
 async function readJson(req) {
+  // On Vercel the body arrives already read and parsed.
+  if (process.env.VERCEL) {
+    const b = req.body;
+    const data = typeof b === 'string' ? JSON.parse(b || '{}') : (b || {});
+    if (JSON.stringify(data).length > 10_000) throw new InputError({ body: 'Request too large.' });
+    return data;
+  }
   let size = 0;
   const chunks = [];
   for await (const c of req) {
@@ -58,49 +65,53 @@ async function serveStatic(req, res) {
   }
 }
 
-export function createHandler(store, clock = () => Date.now()) {
-  // Loads a trip and checks its token. Every trip route needs the token
-  // that only the phone that created the trip has.
-  const load = (req, id) => {
-    const trip = store.get(id);
-    const auth = req.headers.authorization || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    return checkToken(trip, token) ? trip : null;
-  };
-
-  return async function handle(req, res) {
+// `getStore` returns a promise for the store, so the database connects on
+// first use. `pathname` lets Vercel pass the original path after a rewrite.
+export function createHandler(getStore, clock = () => Date.now()) {
+  return async function handle(req, res, pathname) {
     const url = new URL(req.url, 'http://x');
-    const parts = url.pathname.split('/').filter(Boolean);
+    const path = pathname || url.pathname;
+    const parts = path.split('/').filter(Boolean);
     if (parts[0] !== 'api') {
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
       return serveStatic(req, res);
     }
     const now = clock();
     try {
-      tick(store, now); // Keep every response current, even between clock ticks.
-      if (req.method === 'GET' && url.pathname === '/api/trailheads') {
+      const store = await getStore();
+      // Loads a trip, checks its token and runs any steps that are due.
+      // Every trip route needs the token that only the phone that created
+      // the trip has.
+      const load = async (id) => {
+        const auth = req.headers.authorization || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (!checkToken(await store.get(id), token)) return null;
+        return loadTrip(store, id, now);
+      };
+      if (req.method === 'GET' && path === '/api/trailheads') {
         return json(res, 200, { trailheads: TRAILHEADS });
       }
-      if (req.method === 'POST' && url.pathname === '/api/trips') {
-        const { trip, token } = createTrip(store, await readJson(req), now);
-        return json(res, 201, { token, trip: publicTrip(store, trip, now) });
+      if (req.method === 'POST' && path === '/api/trips') {
+        const { trip, token } = await createTrip(store, await readJson(req), now);
+        return json(res, 201, { token, trip: await publicTrip(store, trip, now) });
       }
       if (parts[1] === 'trips' && parts[2]) {
-        const trip = load(req, parts[2]);
+        const id = parts[2];
+        const trip = await load(id);
         if (!trip) return json(res, 404, { error: 'not_found' });
         const action = parts[3];
-        if (req.method === 'GET' && !action) return json(res, 200, { trip: publicTrip(store, trip, now) });
+        if (req.method === 'GET' && !action) return json(res, 200, { trip: await publicTrip(store, trip, now) });
         if (req.method === 'POST') {
           const body = await readJson(req);
-          let result = trip;
-          if (action === 'safe') result = markSafe(store, trip, now);
-          else if (action === 'reopen') result = reopen(store, trip, now);
-          else if (action === 'add-time') result = addTime(store, trip, Number(body.minutes), now);
+          let result;
+          if (action === 'safe') result = await markSafe(store, id, now);
+          else if (action === 'reopen') result = await reopen(store, id, now);
+          else if (action === 'add-time') result = await addTime(store, id, Number(body.minutes), now);
           else if (action === 'reply' && (body.from === 'hiker' || body.from === 'contact')) {
-            result = receiveReply(store, trip, body.from, body.body, now);
+            result = await receiveReply(store, id, body.from, body.body, now);
           } else return json(res, 404, { error: 'not_found' });
           if (!result) return json(res, 409, { error: 'conflict' });
-          return json(res, 200, { trip: publicTrip(store, result, now) });
+          return json(res, 200, { trip: await publicTrip(store, result, now) });
         }
       }
       return json(res, 404, { error: 'not_found' });

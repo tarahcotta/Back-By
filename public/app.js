@@ -240,7 +240,7 @@ function planScreen(errors = {}) {
           <input type="checkbox" id="practice" name="practice"${d.practice ? ' checked' : ''} aria-describedby="practice-hint">
           <div>
             <label for="practice">Practice trip</label>
-            <p class="hint" id="practice-hint">The steps after your back-by time run 1 minute apart, so you can watch them all. Nothing real is sent either way.</p>
+            <p class="hint" id="practice-hint">The steps after your back-by time run 1 minute apart, so you can watch them all. Keep the app open to see each one right on time. Nothing real is sent either way.</p>
           </div>
         </div>
       </div>

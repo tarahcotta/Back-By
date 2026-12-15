@@ -61,39 +61,39 @@ A **practice trip** runs the steps 1 minute apart so you can watch the whole thi
 
 Nothing real is sent. Every text and call is written to the trip's message log, shown on the **Simulated texts** screen with its character count. You can reply SAFE or REOPEN as the hiker, or 1 as the contact. The **Simulated responder screen** shows the trip packet a county team would get, under a banner saying nobody at search and rescue or 911 was contacted. The only real action is "Call 911" on the Get help screen, which opens the phone's dialer.
 
-### Run it
+### Run it locally
 
-Needs Node.js 22.13 or later. There are no packages to install.
+Needs Node.js 22.13 or later.
 
 ```sh
+npm install
 npm start          # http://localhost:3000
-npm test           # escalation, undo, deletion and text-length tests
+npm test           # escalation, locking, undo, deletion and text-length tests
 npm run contrast   # WCAG AA check of every color pair, Light and Dark
 npm run tokens     # rebuild public/tokens.css from design/tokens.json
 ```
 
-Settings: `PORT` (default 3000) and `DATABASE_PATH` (default `due-back.db`).
+Locally the database is PGlite, Postgres compiled to WebAssembly and saved in `.data/`, so there is nothing else to install. Set `DATABASE_URL` to use a real Postgres instead. Set `TEST_DATABASE_URL` to run the tests against one.
 
-To install it on a phone, the app has to be served over HTTPS (any host does this). Then use "Add to Home Screen" in Safari, or "Install app" in Chrome.
+### Host it on Vercel
 
-### Host it on Railway
+- `api/handler.js` serves every `/api/*` route. `vercel.json` rewrites to it.
+- `api/cron.js` is the server-side clock. A Vercel cron calls it every minute, which needs the Pro plan. It only answers requests that carry `CRON_SECRET`.
+- `public/` is served as static files.
 
-The server must stay on all the time, because its clock runs escalation. Hosts that sleep when idle would make steps run late or not at all.
+Set up once:
 
-1. Sign up at railway.com on the Hobby plan and connect GitHub.
-2. New project, Deploy from GitHub repo, pick this repo and branch.
-3. Add a volume to the service, mounted at `/data`.
-4. Add the variable `DATABASE_PATH=/data/due-back.db`.
-5. Under Networking, generate a domain. Open it on your phone and add it to the home screen.
-
-`railway.json` sets the start command, a health check and restart on failure.
+1. Import this repo as a Vercel project. No build step or framework is needed.
+2. Add a Postgres database from the Vercel Marketplace (Neon has a free plan) and connect it to the project. That sets `DATABASE_URL`. Tables are created on first use.
+3. Add an environment variable `CRON_SECRET` with at least 16 random characters.
+4. Deploy, open the URL on your phone and add it to the home screen.
 
 ### Stack, and why
 
-- **Node.js with no framework and no packages.** The server is about 600 lines across `server/`. Nothing to install, nothing to update, nothing to break.
-- **SQLite, built into Node** (`node:sqlite`). One file on disk. Enough for thousands of trips.
+- **Node.js with no framework.** The server is about 700 lines across `server/` and `api/`, and its only package is `pg`, the standard Postgres driver.
+- **Postgres** (Neon on Vercel, PGlite locally). Each trip is locked while a step runs, so the cron and a phone tapping "I'm safe" at the same moment can't both act on it.
 - **Plain HTML, CSS and JavaScript, no build step.** The app is a progressive web app: it installs to the home screen and opens with no signal. Any designer can read and edit it.
-- **The server-side clock** is a 5-second loop that runs every due step for every active trip. Each step runs once, because the trip records how far it got. If the server restarts, it catches up.
+- **The server-side clock** is a Vercel cron that runs every minute (a 5-second loop when run locally). It runs every due step for every active trip. Each step runs once, because the trip records how far it got. Any request from the app also runs its own trip's due steps, so practice trips stay on time while the app is open.
 - **State-Complete tokens** come straight from `design/tokens.json`, in the touch size mode, with Light and Dark following the phone's setting. Inter isn't bundled yet, so the app uses the system font.
 
 ### Left out on purpose
@@ -102,7 +102,8 @@ Teen setup, trusted friends, groups, the full responder console, walk-home timin
 
 ### Known gaps
 
-- If the server is down past several steps, it runs all of them at once when it comes back, instead of spacing them out.
+- If the clock misses several steps (an outage, for example), it runs all of them at once when it comes back, instead of spacing them out.
+- With the app closed, a practice step can run up to a minute late, because the cron runs once a minute.
 - Reopening a trip after the contact was told "safe" lets later steps run again with no new explanation to the contact.
 - Trailhead counties in `server/trailheads.js` are a sample list to verify.
 
@@ -110,8 +111,9 @@ Teen setup, trusted friends, groups, the full responder console, walk-home timin
 
 | Path | What |
 | --- | --- |
-| `server/` | API, server-side clock, text templates, SQLite storage |
+| `server/` | API, clock, text templates, Postgres storage |
+| `api/` | Vercel functions: the API and the once-a-minute cron |
 | `public/` | The phone app, service worker and icons |
 | `public/shared/stages.js` | The five escalation steps and their timings, used by both sides |
 | `design/tokens.json` | State-Complete design tokens |
-| `test/` | Tests for escalation, undo, deletion and text length |
+| `test/` | Tests for escalation, locking, undo, deletion and text length |

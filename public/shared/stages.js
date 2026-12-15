@@ -11,7 +11,9 @@
 //      but only if there is a starting point. Without one, the contact is
 //      told that search and rescue can't be sent.
 //
-// A practice trip runs the same steps one minute apart.
+// A practice trip runs the same steps one minute apart. On Vercel the cron
+// runs once a minute, so with the app closed a step can be up to a minute
+// late. With the app open, each request runs due steps itself.
 
 export const STAGES = [
   { n: 1, key: 'overdue', minutes: 0, practiceMinutes: 0,
