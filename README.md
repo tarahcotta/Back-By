@@ -84,7 +84,7 @@ Locally the database is PGlite, Postgres compiled to WebAssembly and saved in `.
 Set up once:
 
 1. Import this repo as a Vercel project. No build step or framework is needed.
-2. Add a Postgres database from the Vercel Marketplace (Neon has a free plan) and connect it to the project. That sets `DATABASE_URL`. Tables are created on first use.
+2. Add a Postgres database from the Vercel Marketplace (Neon has a free plan) and connect it to the project. That sets `DATABASE_URL`. If you gave the store a prefix, a name such as `DUE_BACK_DB_DATABASE_URL` works too. Tables are created on first use.
 3. Add an environment variable `CRON_SECRET` with at least 16 random characters.
 4. Deploy, open the URL on your phone and add it to the home screen.
 

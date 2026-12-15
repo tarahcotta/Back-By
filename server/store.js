@@ -167,13 +167,23 @@ export async function openPostgres(connectionString) {
 
 // Picks the database from the environment: DATABASE_URL in production,
 // a local PGlite folder otherwise. One per running instance.
+// Vercel adds a prefix to the name when a store is connected with one
+// (for example DUE_BACK_DB_DATABASE_URL), so any name ending in
+// DATABASE_URL counts. The plain name wins.
+export function databaseUrl(env = process.env) {
+  if (env.DATABASE_URL) return env.DATABASE_URL;
+  const key = Object.keys(env).sort().find((k) => k.endsWith('_DATABASE_URL') && k !== 'TEST_DATABASE_URL' && env[k]);
+  return key ? env[key] : '';
+}
+
 let shared = null;
 export function openStore() {
-  if (process.env.VERCEL && !process.env.DATABASE_URL) {
+  const url = databaseUrl();
+  if (process.env.VERCEL && !url) {
     return Promise.reject(new Error('DATABASE_URL is not set. Connect a Postgres database to the Vercel project.'));
   }
-  shared ||= process.env.DATABASE_URL
-    ? openPostgres(process.env.DATABASE_URL)
+  shared ||= url
+    ? openPostgres(url)
     : openPglite(process.env.PGLITE_DIR || '.data/pglite');
   return shared;
 }
