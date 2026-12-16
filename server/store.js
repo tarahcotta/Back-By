@@ -12,12 +12,14 @@ const TRIP_FIELDS = [
   'graceMinutes', 'lateSyncAt', 'lastSeenAt', 'contacts', 'route', 'car',
   'clothing', 'groupSize', 'groupNames', 'meetPlan', 'helpAt', 'helpVia',
   'caseCounty', 'caseStatus', 'awaiting', 'originalBackBy',
+  // Starting-point coordinates (16 Dec 2026).
+  'startLat', 'startLon',
 ];
 const col = (f) => f.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 const COLS = TRIP_FIELDS.map(col);
 const NUMBER_FIELDS = new Set([
   'createdAt', 'backBy', 'stage', 'safeAt', 'deleteAt', 'startsAt', 'graceMinutes',
-  'lateSyncAt', 'lastSeenAt', 'groupSize', 'helpAt', 'originalBackBy',
+  'lateSyncAt', 'lastSeenAt', 'groupSize', 'helpAt', 'originalBackBy', 'startLat', 'startLon',
 ]);
 const BOOL_FIELDS = ['practice', 'contactTold', 'discreet', 'under18'];
 const JSON_FIELDS = new Set(['contacts']);
@@ -78,6 +80,8 @@ const SCHEMA = `
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS case_status TEXT;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS awaiting TEXT;
   ALTER TABLE trips ADD COLUMN IF NOT EXISTS original_back_by BIGINT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS start_lat DOUBLE PRECISION;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS start_lon DOUBLE PRECISION;
   CREATE INDEX IF NOT EXISTS trips_profile ON trips (profile_id);
 
   -- A person's settings and trusted contacts, kept on Due Back so contacts

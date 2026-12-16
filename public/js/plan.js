@@ -8,6 +8,8 @@ import {
   NetworkError, statusBadge, parseHash,
 } from './core.js';
 import { startSetup } from './setup.js';
+import { spotFields, wireSpot } from './spot.js';
+import { readStart, hasStart, startLabel, describeSpot } from '../shared/coords.js';
 
 // A trip still running (or waiting for signal) blocks planning another.
 // A trip that's checked in, in its 5-minute reopen window, doesn't: the
@@ -63,6 +65,7 @@ export function validateLocally(d) {
   else if (!Number.isFinite(backBy)) errs.backBy = 'Choose when you will be back.';
   else if (backBy <= (startsAt || Date.now())) errs.backBy = startsAt ? 'Your back-by time needs to be after you leave.' : 'That time has already passed today. Choose a later time, or pick Tomorrow.';
   if (d.groupSize && (Number(d.groupSize) < 1 || Number(d.groupSize) > 30)) errs.groupSize = 'Enter a number from 1 to 30.';
+  if (d.kind !== 'walk') Object.assign(errs, readStart(d.startLat, d.startLon).errors || {});
   return errs;
 }
 
@@ -164,6 +167,7 @@ export async function planScreen(errors = {}) {
         <input type="text" id="startName" name="startName" list="trailheads" maxlength="40" autocomplete="off" value="${esc(d.startName)}"${describedBy('startName', errors)}>
         <datalist id="trailheads">${options}</datalist>
       </div>
+      ${spotFields(d, errors, { later })}
 
       <fieldset>
         <legend>Who should we text if you're late? <span class="optional">(optional)</span></legend>
@@ -213,6 +217,7 @@ export async function planScreen(errors = {}) {
     return {
       ...local.draft(), kind: 'trip', leaving: f.get('leaving'), startAt: f.get('startAt') || d.startAt, backAt: f.get('backAt') || d.backAt,
       backTime: f.get('backTime') || d.backTime, backDay: f.get('backDay') || d.backDay, startName: f.get('startName'),
+      startLat: f.get('startLat'), startLon: f.get('startLon'),
       contactIds: f.getAll('contactIds'), route: f.get('route'), car: f.get('car'), clothing: f.get('clothing'),
       groupSize: f.get('groupSize'), groupNames: f.get('groupNames') ?? d.groupNames, meetPlan: f.get('meetPlan') ?? d.meetPlan,
       practice: f.get('practice') === 'on',
@@ -228,6 +233,7 @@ export async function planScreen(errors = {}) {
   });
   // Redraw when a choice adds or removes fields.
   const redraw = (focusSel) => async () => { const d2 = read(); d2.chip = null; local.setDraft(d2); await planScreen(); main.querySelector(focusSel)?.focus(); };
+  wireSpot(form, () => local.setDraft(read()));
   form.querySelector('#practice').addEventListener('change', redraw('#practice'));
   form.querySelectorAll('[name=leaving]').forEach((r) => r.addEventListener('change', redraw(`[name=leaving][value=${r.value}]`)));
   form.querySelector('#groupSize').addEventListener('input', async () => {
@@ -259,7 +265,7 @@ export async function planScreen(errors = {}) {
 
 let pendingErrors = null;
 export function takePendingErrors() { const e = pendingErrors; pendingErrors = null; return e; }
-const FIELD_ORDER = ['startAt', 'backBy', 'walkMinutes', 'otherMinutes', 'groupSize', 'startName'];
+const FIELD_ORDER = ['startAt', 'backBy', 'walkMinutes', 'otherMinutes', 'startName', 'startLat', 'startLon', 'groupSize'];
 const FIELD_INPUT = { backBy: '#backTime, #backAt', walkMinutes: '[name=walkMinutes]', otherMinutes: '#otherMinutes' };
 export async function showPlanErrors(errs) {
   const target = local.draft().kind === 'walk' ? '#/walk' : '#/plan';
@@ -358,7 +364,7 @@ function stepDetail(trip, s, p) {
       }).join(' ');
     }
     case 'call': return trip.hikerPhone ? `An automated call to ${formatPhone(trip.hikerPhone)}.` : 'Skipped: you didn\'t give your number.';
-    case 'responders': return trip.startName
+    case 'responders': return hasStart(trip)
       ? `${likely(trip)} gets your plan.${trip.under18 ? ' Parents are contacted only if responders need help finding you.' : ''} In this practice version, nobody is really contacted.`
       : 'Skipped: without a starting point we can\'t send anyone.';
     default: return s.detail;
@@ -407,28 +413,34 @@ export async function reviewScreen() {
   const now = Date.now();
   const walk = d.kind === 'walk';
   const startsAt = startsAtFrom(d);
+  const spot = walk ? { none: true } : readStart(d.startLat, d.startLon);
   const trip = {
     kind: d.kind, backBy: backByFrom(d), practice: !!d.practice, stage: 0, startName: d.startName?.trim(),
+    startLat: spot.none ? null : spot.lat, startLon: spot.none ? null : spot.lon,
     hikerPhone: p.phone, under18: p.under18, graceMinutes: p.graceMinutes || DEFAULT_GRACE, contactIds: d.contactIds || [],
   };
   const warnings = [];
-  if (!trip.startName) {
+  if (spot.outside) {
+    warnings.push(alertBox('warning', 'Your exact spot is outside Colorado', 'Due Back only works with Colorado responders. <a href="#/plan">Check the numbers</a>.'));
+  }
+  if (!hasStart(trip)) {
     warnings.push(alertBox('warning', 'No starting point',
       walk ? 'Without it, we can\'t send anyone to check on you. We\'ll keep trying you and your contacts.' : 'Without a starting point, we can\'t send search and rescue. We\'ll keep trying to reach you and your contacts.'));
   }
   const picked = trip.contactIds.map((id) => p.contacts.find((c) => c.id === id)).filter(Boolean);
   if (!picked.length) {
     warnings.push(alertBox('info', 'No contact',
-      trip.startName ? 'Nobody you know will hear from us. Responders are contacted on the normal schedule, never later.' : 'If you don\'t check in, only you will hear from us.'));
+      hasStart(trip) ? 'Nobody you know will hear from us. Responders are contacted on the normal schedule, never later.' : 'If you don\'t check in, only you will hear from us.'));
   }
   const lead = walk
-    ? `${d.practice ? 'Practice timer. ' : ''}Home by <strong class="num">${esc(formatTime(trip.backBy, now))}</strong>${trip.startName ? ` from ${esc(trip.startName)}` : ''}.`
-    : `${d.practice ? 'Practice trip. ' : ''}${startsAt ? `Leaving <strong class="num">${esc(formatTime(startsAt, now))}</strong>. ` : ''}Back by <strong class="num">${esc(formatTime(trip.backBy, now))}</strong>${trip.startName ? ` from ${esc(trip.startName)}` : ''}.`;
+    ? `${d.practice ? 'Practice timer. ' : ''}Home by <strong class="num">${esc(formatTime(trip.backBy, now))}</strong>${hasStart(trip) ? ` from ${esc(startLabel(trip))}` : ''}.`
+    : `${d.practice ? 'Practice trip. ' : ''}${startsAt ? `Leaving <strong class="num">${esc(formatTime(startsAt, now))}</strong>. ` : ''}Back by <strong class="num">${esc(formatTime(trip.backBy, now))}</strong>${hasStart(trip) ? ` from ${esc(startLabel(trip))}` : ''}.`;
   render(`
     <h1>Who will check on you</h1>
     <p class="lede">${lead}${p.under18 ? ' Your parents aren\'t on this list.' : ''}</p>
     ${warnings.join('')}
-    <p class="secondary">${trip.startName ? `Likely responder: ${esc(likely(trip).replace(/,$/, ''))}. This is a forecast, not a guarantee. We never ask what you're doing.` : 'If you\'re late, here\'s what happens.'} Tap ${trip.kind === 'walk' ? 'I\'m home' : trip.groupSize > 1 ? 'We\'re all safe' : 'I\'m safe'} at any step and it all stops.</p>
+    ${trip.startLat !== null && !spot.outside ? `<p class="secondary small">${trip.startName ? `Exact spot: <span class="num">${esc(spot.lat)}, ${esc(spot.lon)}</span>. ` : ''}${esc(describeSpot(spot.lat, spot.lon))}</p>` : ''}
+    <p class="secondary">${hasStart(trip) ? `Likely responder: ${esc(likely(trip).replace(/,$/, ''))}. This is a forecast, not a guarantee. We never ask what you're doing.` : 'If you\'re late, here\'s what happens.'} Tap ${trip.kind === 'walk' ? 'I\'m home' : trip.groupSize > 1 ? 'We\'re all safe' : 'I\'m safe'} at any step and it all stops.</p>
     ${stepsList(trip, now, { profile: p })}
     ${d.discreet ? alertBox('info', 'Discreet mode is on', 'The timer screen won\'t show the Due Back name, and texts to you will just say "Timer".') : ''}
     <div id="submit-error"></div>
@@ -441,7 +453,7 @@ export async function reviewScreen() {
   btn.addEventListener('click', () => busy(btn, startsAt ? 'Saving…' : 'Starting…', async () => {
     const body = {
       kind: d.kind, backBy: trip.backBy, startsAt, practice: !!d.practice, discreet: !!d.discreet,
-      startName: d.startName, contactIds: trip.contactIds, route: d.route, car: d.car, clothing: d.clothing,
+      startName: d.startName, startLat: trip.startLat, startLon: trip.startLon, contactIds: trip.contactIds, route: d.route, car: d.car, clothing: d.clothing,
       groupSize: d.groupSize, groupNames: d.groupNames, meetPlan: d.meetPlan, timeZone: timeZone(),
     };
     try {

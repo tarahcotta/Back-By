@@ -157,3 +157,22 @@ test('a plan never checked in is deleted 7 days after its back-by time', async (
   await tick(store, backBy + 7 * 24 * 60 * MIN);
   assert.equal(await store.get(id), null);
 });
+
+test('coordinates alone are a starting point: responders get them in the packet', async () => {
+  const { store, id, backBy } = await setup({ startName: '', startLat: '39.70370', startLon: '-105.85406' });
+  const saved = await store.get(id);
+  assert.equal(saved.startLat, 39.7037);
+  assert.equal(saved.startLon, -105.85406);
+  await tick(store, backBy + 135 * MIN);
+  const [handoff] = await of(store, id, 'responder');
+  assert.ok(handoff);
+  assert.equal(handoff.data.coordinates, '39.70370, -105.85406');
+  assert.match(handoff.data.mapLink, /^https:\/\/www\.openstreetmap\.org\/\?mlat=39\.70370&mlon=-105\.85406/);
+  assert.match(handoff.data.nextStep, /check the coordinates 39\.70370, -105\.85406 for their car/);
+  assert.match((await of(store, id, 'text', 'contact'))[0].body, /late back from 39\.7037,-105\.8541\./);
+});
+
+test('a missing minus sign in the longitude is refused, not guessed', async () => {
+  await assert.rejects(setup({ startLat: '39.7037', startLon: '105.85406' }),
+    (err) => /minus sign/.test(err.fields.startLon));
+});

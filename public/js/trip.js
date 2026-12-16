@@ -9,6 +9,7 @@ import {
 } from './core.js';
 import { holdToSend } from './hold.js';
 import { stepsList, likely, startTrip } from './plan.js';
+import { hasCoords, hasStart, formatCoords } from '../shared/coords.js';
 
 let lastStage = null;
 let lastStatus = null;
@@ -166,6 +167,7 @@ function activeView(t, ref) {
     <h2>Your plan</h2>
     <dl class="details card">
       <dt>Starting point</dt><dd>${t.startName ? esc(t.startName) : 'Not given'}</dd>
+      ${hasCoords(t) ? `<dt>Exact spot</dt><dd class="num">${esc(formatCoords(t.startLat, t.startLon))}</dd>` : ''}
       ${t.route ? `<dt>Route</dt><dd>${esc(t.route)}</dd>` : ''}
       ${t.car ? `<dt>Car</dt><dd>${esc(t.car)}</dd>` : ''}
       ${t.clothing ? `<dt>Wearing</dt><dd>${esc(t.clothing)}</dd>` : ''}
@@ -289,7 +291,7 @@ export async function helpConfirmScreen() {
   render(`
     <h1>Send silent help?</h1>
     <p class="lede">${t.kind === 'walk' ? 'Home' : 'Back'} by ${esc(formatTime(t.backBy, t.now))}.</p>
-    <p>No sound, no call. Responders get your plan${t.startName ? ' and where you started' : ''}${t.hikerPhone ? ', and we text you so you know it worked' : ''}.</p>
+    <p>No sound, no call. Responders get your plan${hasStart(t) ? ' and where you started' : ''}${t.hikerPhone ? ', and we text you so you know it worked' : ''}.</p>
     <p class="secondary small">Nothing is sent until you tap Send silent help. In this practice version, nobody is really contacted.</p>
     <div id="action-error"></div>
     <div class="stack">
@@ -461,6 +463,7 @@ function scheduledView(t, ref) {
     ${alertBox('info', `The clock starts ${esc(formatTime(t.startsAt, now))} on its own`, 'No signal at the trailhead is fine. Plans changed? Cancel, or we\'ll ask "Did you go?" after your back-by time.')}
     <dl class="details card">
       <dt>Starting point</dt><dd>${t.startName ? esc(t.startName) : 'Not given'}</dd>
+      ${hasCoords(t) ? `<dt>Exact spot</dt><dd class="num">${esc(formatCoords(t.startLat, t.startLon))}</dd>` : ''}
       <dt>Back by</dt><dd>${esc(formatTime(t.backBy, now))}</dd>
       <dt>First reminder</dt><dd>About ${esc(formatTime(stageDueAt(t, nudge), now))}</dd>
       <dt>Contacts</dt><dd>${t.contacts.length ? t.contacts.map((c) => esc(c.name)).join(', ') : 'None, responders are the backup'}</dd>

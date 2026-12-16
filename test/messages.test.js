@@ -28,7 +28,10 @@ const contact = { name: 'Bartholomew Jonathan', nickname: 'Anastasia Pemberton',
 const owner = 'Maximiliana Wolfgang';
 
 const cases = [];
-for (const trip of [worst, { ...worst, startName: null, hikerPhone: null }, { ...worst, kind: 'walk' }, { ...worst, discreet: true }]) {
+// The longest coordinates in Colorado, at 4 decimal places in texts.
+const where = { startLat: 40.99999, startLon: -109.05999 };
+for (const trip of [worst, { ...worst, startName: null, hikerPhone: null }, { ...worst, kind: 'walk' }, { ...worst, discreet: true },
+  { ...worst, ...where }, { ...worst, ...where, startName: null }]) {
   for (const [name, fn] of Object.entries(hikerTexts)) cases.push([`hiker.${name}`, fn(trip, now), !trip.discreet]);
   for (const [name, fn] of Object.entries(contactTexts)) cases.push([`contact.${name}`, fn(trip, now, contact), true]);
   for (const [name, fn] of Object.entries(smsTexts)) cases.push([`sms.${name}`, fn(name === 'contactWaiting' ? contact : name === 'place' ? worst.startName : trip, now), true]);
@@ -91,4 +94,20 @@ test("texts use the phone's time zone when it sent one", () => {
   const ny = hikerTexts.nudge({ backBy: at, timeZone: 'America/New_York' }, at - 3600e3);
   assert.match(denver, /4:30 PM/);
   assert.match(ny, /6:30 PM/);
+});
+
+test('contact alert adds coordinates only when they fit, and never drops the start or time', () => {
+  const longest = contactTexts.alert({ ...worst, ...where }, now);
+  assert.match(longest, /late back from Lair o the Bear Trailhead\. Planned back by/);
+  assert.ok(longest.length <= MAX_TEXT);
+  const short = { hikerName: 'Sam', startName: 'Herman Gulch Trailhead', backBy: later, startLat: 39.7037, startLon: -105.85406 };
+  assert.match(contactTexts.alert(short, now), /from Herman Gulch Trailhead \(39\.7037,-105\.8541\)\. Planned back by/);
+  const only = contactTexts.alert({ ...worst, ...where, startName: null }, now);
+  assert.match(only, /late back from 41\.0000,-109\.0600\. Planned back by/);
+});
+
+test('the plan text uses coordinates as the start when there is no name', () => {
+  assert.match(planText({ ...worst, ...where, startName: null }, now), /Starting at 41\.0000,-109\.0600\. Back by/);
+  const short = { startName: 'Herman Gulch Trailhead', backBy: later, startLat: 39.7037, startLon: -105.85406 };
+  assert.match(planText(short, now), /Alone\. Start: 39\.7037,-105\.8541\.$/);
 });

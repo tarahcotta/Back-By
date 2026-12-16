@@ -1,6 +1,7 @@
 // Shared helpers for every screen: escaping, icons, alerts, times, the API
 // and what the phone keeps in local storage.
 import { MINUTE } from '../shared/stages.js';
+import { hasCoords, textCoords } from '../shared/coords.js';
 
 export const main = document.getElementById('main');
 const announcer = document.getElementById('announcer');
@@ -228,16 +229,18 @@ export function clearTimers() { for (const t of timers) { clearInterval(t); clea
 // The plan as one text, for when the app can't reach Due Back. Same rules
 // as the server's: drop the group, then the clothing, to fit 160.
 export function planText(p, now = Date.now(), prefix = 'My plan: ') {
+  const where = hasCoords(p) ? textCoords(p.startLat, p.startLon) : '';
   const parts = [
-    p.startName ? `Starting at ${p.startName}.` : 'No starting point given.',
+    p.startName ? `Starting at ${p.startName}.` : where ? `Starting at ${where}.` : 'No starting point given.',
     `Back by ${formatTime(p.backBy, now)}.`,
     p.route ? `${p.route}.` : '', p.car ? `${p.car}.` : '',
     p.clothing ? `Wearing ${p.clothing}.` : '',
     Number(p.groupSize) > 1 ? `Group of ${p.groupSize}.` : 'Alone.',
+    p.startName && where ? `Start: ${where}.` : '',
   ];
   const join = () => (prefix + parts.filter(Boolean).join(' ')).replace(/ /g, ' ').trim();
   let t = join();
-  for (const i of [5, 4, 3, 2]) { if (t.length <= 160) break; parts[i] = ''; t = join(); }
+  for (const i of [5, 4, 3, 2, 6]) { if (t.length <= 160) break; parts[i] = ''; t = join(); }
   return t.slice(0, 160);
 }
 
