@@ -37,7 +37,10 @@ export async function handle(request, { openStore = productionStore, now = Date.
   const started = now();
   try {
     await tick(await openStore(), started, remindSessions);
-    return Response.json({ ok: true, ms: now() - started });
+    const ms = now() - started;
+    // Neon's function logs don't record status codes, so say it here.
+    console.log(`Backup clock tick ok in ${ms} ms (invocation ${parsed.invocation.invocationId})`);
+    return Response.json({ ok: true, ms });
   } catch (err) {
     console.error('Backup clock tick failed', err);
     return new Response('Tick failed', { status: 500 });
