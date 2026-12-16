@@ -8,6 +8,7 @@
 //   checks every text with the longest inputs.
 // - In discreet mode, texts to the person never name Due Back.
 import { formatTime } from './time.js';
+import { hasCoords, textCoords } from '../public/shared/coords.js';
 
 export const MAX_TEXT = 160;
 export const MAX_NAME = 20;
@@ -35,6 +36,14 @@ const atWord = (s, n) => {
 export const nameOf = (trip) => cut(trip.hikerName, MAX_NAME) || (trip.kind === 'walk' ? 'Your walker' : 'Your hiker');
 const nickOf = (c, trip) => cut(c?.nickname, MAX_NAME) || nameOf(trip);
 const startOf = (trip) => atWord(cut(trip.startName, MAX_START), MAX_START_IN_TEXT);
+// "39.7392,-105.0844": 4 decimal places is about 36 feet, close enough to
+// find a car, and short enough to fit.
+const coordsOf = (trip) => (hasCoords(trip) ? textCoords(trip.startLat, trip.startLon) : '');
+// Adds `extra` before `before` only if the text still fits.
+const ifFits = (text, before, extra) => {
+  const longer = text.replace(before, `${extra}${before}`);
+  return extra && longer.length <= MAX_TEXT ? longer : text;
+};
 const wordOf = (c) => cut(c?.word, MAX_WORD).toUpperCase();
 const when = (ms, now, trip) => formatTime(ms, now, trip.timeZone);
 const back = (trip) => (trip.kind === 'walk' ? 'home' : 'back');
@@ -89,9 +98,14 @@ export const hikerTexts = {
 export const contactTexts = {
   // Step 3, to an adult contact. The first text a contact gets in a trip
   // names the service in full.
+  // Coordinates go in only when they fit; the starting point and back-by
+  // time are never dropped for them.
   alert: (trip, now) => {
-    const from = startOf(trip) ? ` from ${startOf(trip)}` : '';
-    return `Due Back: ${nameOf(trip)} is late ${back(trip)}${from}. Planned ${back(trip)} by ${when(trip.backBy, now, trip)}. Reply 1 if you hear from them.`;
+    const name = startOf(trip);
+    const where = coordsOf(trip);
+    const from = name ? ` from ${name}` : where ? ` from ${where}` : '';
+    const text = `Due Back: ${nameOf(trip)} is late ${back(trip)}${from}. Planned ${back(trip)} by ${when(trip.backBy, now, trip)}. Reply 1 if you hear from them.`;
+    return name && where ? ifFits(text, '. Planned', ` (${where})`) : text;
   },
 
   // Step 3, to a teen's trusted friend: nickname and code word, never the
@@ -176,17 +190,20 @@ export const smsTexts = {
 // English, no link. Drops the party, then the clothing, to fit 160
 // characters; never drops the start or the back-by time.
 export function planText(trip, now, { prefix = 'My plan: ' } = {}) {
+  const where = coordsOf(trip);
   const parts = [
-    trip.startName ? `Starting at ${atWord(trip.startName, MAX_START)}.` : 'No starting point given.',
+    trip.startName ? `Starting at ${atWord(trip.startName, MAX_START)}.` : where ? `Starting at ${where}.` : 'No starting point given.',
     `Back by ${when(trip.backBy, now, trip)}.`,
     trip.route ? `${atWord(trip.route, MAX_DETAIL)}.` : '',
     trip.car ? `${atWord(trip.car, MAX_DETAIL)}.` : '',
     trip.clothing ? `Wearing ${atWord(trip.clothing, MAX_DETAIL)}.` : '',
     trip.groupSize > 1 ? `Group of ${trip.groupSize}.` : 'Alone.',
+    trip.startName && where ? `Start: ${where}.` : '',
   ];
   const join = (ps) => (prefix + ps.filter(Boolean).join(' ')).trim();
   let text = join(parts);
-  for (const drop of [5, 4, 3, 2]) {
+  // Coordinates with a name go last in the text but are dropped last too.
+  for (const drop of [5, 4, 3, 2, 6]) {
     if (text.length <= MAX_TEXT) break;
     parts[drop] = '';
     text = join(parts);

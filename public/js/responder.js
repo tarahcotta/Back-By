@@ -4,6 +4,7 @@
 import {
   main, esc, alertBox, render, api, local, config, announce, busy, showError, formatTime, formatDuration, focusHeading,
 } from './core.js';
+import { hasCoords, startLabel, describeSpot } from '../shared/coords.js';
 
 const SIGNED_IN = 'dueBack.responderSignedIn';
 const signedIn = () => sessionStorage.getItem(SIGNED_IN) === '1';
@@ -52,7 +53,7 @@ async function loadAll() {
 const titleOf = (t) => {
   const who = t.groupSize > 1 ? `group of ${t.groupSize}` : t.under18 ? 'teen' : 'solo';
   const what = t.kind === 'walk' ? `Late walker, ${who}` : `Overdue ${who} hiker`;
-  return `${t.helpAt ? 'Silent help · ' : ''}${what}${t.startName ? ` · ${t.startName}` : ''}`;
+  return `${t.helpAt ? 'Silent help · ' : ''}${what}${startLabel(t) ? ` · ${startLabel(t)}` : ''}`;
 };
 
 export async function responderScreen() {
@@ -129,6 +130,7 @@ export async function packetScreen(id, { closed = null } = {}) {
       <dt>Phone</dt><dd>${esc(p.phone)}</dd>
       <dt>Back by</dt><dd>${esc(formatTime(p.backBy, t.now))}${p.originalBackBy && p.originalBackBy !== p.backBy ? ` (first planned ${esc(formatTime(p.originalBackBy, t.now))})` : ''}</dd>
       <dt>Starting point</dt><dd>${esc(p.where)}</dd>
+      ${p.coordinates ? `<dt>Coordinates</dt><dd><span class="num">${esc(p.coordinates)}</span><br><span class="secondary small">${esc(hasCoords(t) ? describeSpot(t.startLat, t.startLon) : '')} From the person's phone or typed by them, not checked by Due Back.</span><br><a href="${esc(p.mapLink)}" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap</a></dd>` : ''}
       <dt>Route</dt><dd>${esc(p.route)}</dd>
       <dt>Car</dt><dd>${esc(p.car)}</dd>
       <dt>Clothing</dt><dd>${esc(p.clothing)}</dd>

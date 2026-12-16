@@ -11,6 +11,9 @@ import {
   hikerTexts, contactTexts, nameOf, formatPhone, cut, MAX_NAME, MAX_START, MAX_DETAIL,
 } from './messages.js';
 import { findTrailhead } from './trailheads.js';
+import {
+  readStart, hasStart, hasCoords, formatCoords, mapLink,
+} from '../public/shared/coords.js';
 import { formatTime, validTimeZone } from './time.js';
 import { phoneDigits, parseWhen } from './parse.js';
 
@@ -96,6 +99,9 @@ export function validatePlan(input, now, { profile = null, contacts = [] } = {})
     groupSize = 1;
   }
   const grace = Number(input.graceMinutes ?? profile?.graceMinutes);
+  // Optional coordinates, from the phone's location or typed in.
+  const coords = readStart(input.startLat, input.startLon);
+  if (coords.errors) Object.assign(fields, coords.errors);
   if (Object.keys(fields).length) throw new InputError(fields);
 
   const startName = text(input.startName, MAX_START);
@@ -112,6 +118,8 @@ export function validatePlan(input, now, { profile = null, contacts = [] } = {})
     graceMinutes: GRACE_CHOICES.includes(grace) ? grace : null,
     startName,
     startCounty: trailhead ? trailhead.county : null,
+    startLat: coords.none ? null : coords.lat,
+    startLon: coords.none ? null : coords.lon,
     hikerName: text(input.hikerName ?? profile?.name, MAX_NAME),
     hikerPhone: hikerPhone || null,
     contacts: list,
@@ -208,11 +216,15 @@ export function packetOf(trip, events, now) {
     name: c.name, kind: c.kind, reply: c.reply, at: c.replyAt || null,
   }));
   const county = trip.caseCounty || trip.startCounty;
-  const where = trip.startName ? `${trip.startName}${county ? `, ${county} County` : ''}` : 'Not given';
+  const coords = hasCoords(trip) ? formatCoords(trip.startLat, trip.startLon) : null;
+  const where = trip.startName ? `${trip.startName}${county ? `, ${county} County` : ''}` : coords ? 'No place name given. See the coordinates.' : 'Not given';
+  // The place to check first: the name they gave, or the coordinates.
+  const spot = trip.startName || (coords ? `the coordinates ${coords}` : '');
+  const countyNote = county ? `${county} County search and rescue leads, through the sheriff.` : `Confirm which county the ${trip.startName ? 'starting point' : 'coordinates'} ${trip.startName ? 'is' : 'are'} in.`;
   let nextStep;
-  if (trip.helpAt) nextStep = `They asked for help quietly. Call or text ${trip.hikerPhone ? formatPhone(trip.hikerPhone) : 'them'} only if it is safe to; a text is less likely to be noticed.${trip.startName ? ` Check ${trip.startName} first.` : ''}`;
-  else if (trip.kind === 'walk') nextStep = `Send a community responder or police to check the route home from ${trip.startName || 'where they started'}.`;
-  else if (trip.startName) nextStep = `Call them, then check ${trip.startName} for their car${trip.car ? ` (${trip.car})` : ''}. ${county ? `${county} County search and rescue leads, through the sheriff.` : 'Confirm which county the starting point is in.'}`;
+  if (trip.helpAt) nextStep = `They asked for help quietly. Call or text ${trip.hikerPhone ? formatPhone(trip.hikerPhone) : 'them'} only if it is safe to; a text is less likely to be noticed.${spot ? ` Check ${spot} first.` : ''}`;
+  else if (trip.kind === 'walk') nextStep = `Send a community responder or police to check the route home from ${spot || 'where they started'}.`;
+  else if (spot) nextStep = `Call them, then check ${spot} for their car${trip.car ? ` (${trip.car})` : ''}. ${countyNote}`;
   else nextStep = 'No starting point was given. Call them and their contacts before anything else.';
   return {
     kind: trip.kind,
@@ -221,6 +233,8 @@ export function packetOf(trip, events, now) {
     under18: trip.under18,
     startName: trip.startName,
     where,
+    coordinates: coords,
+    mapLink: coords ? mapLink(trip.startLat, trip.startLon) : null,
     county,
     backBy: trip.backBy,
     originalBackBy: trip.originalBackBy,
@@ -278,7 +292,7 @@ async function runStage(tx, trip, stage, now) {
       break;
     case 'responders': {
       const told = trip.contacts.map((c, i) => [c, i]).filter(([c]) => c.told);
-      if (trip.startName) {
+      if (hasStart(trip)) {
         await handOff(tx, trip, now, 'Trip plan handed to responders. Simulated: nobody at search and rescue or 911 was contacted.');
         for (const [c, i] of told) await record(tx, trip, now, 'text', 'contact', contactTexts.responders(trip), { to: c.name, index: i });
       } else {

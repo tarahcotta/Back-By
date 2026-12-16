@@ -329,3 +329,16 @@ body.no-signal .poc-banner::after { content: ' No signal (practice).'; font-weig
   .switch:checked::before { background: Highlight; }
   .hold-fill { background: Highlight; }
 }
+
+/* Exact spot: the phone's location or typed latitude and longitude */
+.spot input[type="text"] { font-variant-numeric: tabular-nums; }
+.spot-preview { margin: var(--spacing-lg) 0 var(--spacing-md); }
+.spot-preview figcaption p { margin: var(--spacing-xs) 0 0; }
+.spot-coords { font-weight: 600; }
+.spot-map { display: block; width: 100%; height: auto; max-width: 400px; }
+.map-state { fill: var(--bg-canvas); stroke: var(--border-default); stroke-width: 1.5; }
+.map-town { fill: var(--text-secondary); }
+.map-label { fill: var(--text-secondary); font-size: 11px; font-family: var(--font-sans); }
+.map-outside { fill: var(--text-warning); font-size: 14px; font-weight: 600; }
+.map-ring { fill: var(--bg-canvas); }
+.map-dot { fill: var(--bg-danger); }
