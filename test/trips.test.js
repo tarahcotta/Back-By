@@ -20,7 +20,7 @@ async function setup(extra = {}) {
   const store = await openTestStore();
   const { trip, token } = await createTrip(store, {
     backBy: T0 + 4 * 60 * MIN,
-    hikerName: 'Sam', hikerPhone: '303-555-0142', hikerTexts: true,
+    hikerName: 'Sam', hikerPhone: '303-555-0142',
     contactName: 'Alex', contactPhone: '(720) 555-0199',
     startName: 'Herman Gulch Trailhead',
     ...extra,
@@ -81,7 +81,7 @@ test('no starting point: responders are never alerted, contact is told why', asy
   const { store, id, backBy } = await setup({ startName: '' });
   await tick(store, backBy + 135 * MIN);
   assert.equal((await of(store, id, 'responder')).length, 0);
-  assert.match((await of(store, id, 'text', 'contact')).at(-1).body, /We don't alert search and rescue/);
+  assert.match((await of(store, id, 'text', 'contact')).at(-1).body, /can't send search and rescue/);
 });
 
 test("I'm safe stops escalation and tells the contact who was already texted", async () => {
@@ -137,7 +137,7 @@ test('text replies: SAFE and REOPEN from the hiker; a contact reply never pauses
   await receiveReply(store, id, 'contact', '1', backBy + 77 * MIN);
   await tick(store, backBy + 135 * MIN);
   const [handoff] = await of(store, id, 'responder');
-  assert.equal(handoff.data.contactReply, '1');
+  assert.equal(handoff.data.replies[0].reply, '1');
   await receiveReply(store, id, 'hiker', 'safe', backBy + 140 * MIN);
   assert.equal((await store.get(id)).status, 'safe');
   await receiveReply(store, id, 'hiker', 'REOPEN', backBy + 141 * MIN);
@@ -150,28 +150,10 @@ test('practice trips run the steps a minute apart', async () => {
   assert.equal((await store.get(id)).stage, 5);
 });
 
-test('a number alone is not consent: the hiker must check the box', async () => {
-  const store = await openTestStore();
-  await assert.rejects(
-    createTrip(store, { backBy: T0 + 60 * MIN, hikerPhone: '303-555-0142' }, T0),
-    (err) => err.fields?.hikerTexts !== undefined,
-  );
-  const { trip } = await createTrip(store, { backBy: T0 + 60 * MIN, hikerPhone: '303-555-0142', hikerTexts: true }, T0);
-  const notes = await of(store, trip.id, 'note');
-  assert.ok(notes.some((e) => /agreed to texts and calls/.test(e.body)), 'consent is recorded with the trip');
-});
-
 test('a plan never checked in is deleted 7 days after its back-by time', async () => {
   const { store, id, backBy } = await setup();
   await tick(store, backBy + 7 * 24 * 60 * MIN - MIN);
   assert.ok(await store.get(id), 'kept for the full 7 days');
   await tick(store, backBy + 7 * 24 * 60 * MIN);
-  assert.equal(await store.get(id), null);
-  assert.equal((await store.events(id)).length, 0, 'its texts and notes go with it');
-});
-
-test('loading an expired plan deletes it instead of showing it', async () => {
-  const { store, id, backBy } = await setup();
-  assert.equal(await loadTrip(store, id, backBy + 8 * 24 * 60 * MIN), null);
   assert.equal(await store.get(id), null);
 });

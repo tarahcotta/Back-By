@@ -7,10 +7,20 @@ const TRIP_FIELDS = [
   'id', 'tokenHash', 'createdAt', 'status', 'practice', 'backBy', 'startName',
   'startCounty', 'hikerName', 'hikerPhone', 'contactName', 'contactPhone',
   'stage', 'safeAt', 'deleteAt', 'contactReply', 'contactTold', 'timeZone',
+  // Added for the full set of flows (16 Dec 2026).
+  'profileId', 'smsSessionId', 'kind', 'discreet', 'under18', 'startsAt',
+  'graceMinutes', 'lateSyncAt', 'lastSeenAt', 'contacts', 'route', 'car',
+  'clothing', 'groupSize', 'groupNames', 'meetPlan', 'helpAt', 'helpVia',
+  'caseCounty', 'caseStatus', 'awaiting', 'originalBackBy',
 ];
 const col = (f) => f.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 const COLS = TRIP_FIELDS.map(col);
-const NUMBER_FIELDS = new Set(['createdAt', 'backBy', 'stage', 'safeAt', 'deleteAt']);
+const NUMBER_FIELDS = new Set([
+  'createdAt', 'backBy', 'stage', 'safeAt', 'deleteAt', 'startsAt', 'graceMinutes',
+  'lateSyncAt', 'lastSeenAt', 'groupSize', 'helpAt', 'originalBackBy',
+]);
+const BOOL_FIELDS = ['practice', 'contactTold', 'discreet', 'under18'];
+const JSON_FIELDS = new Set(['contacts']);
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -45,6 +55,100 @@ const SCHEMA = `
     data JSONB
   );
   CREATE INDEX IF NOT EXISTS events_trip ON events (trip_id, id);
+
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS profile_id TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS sms_session_id TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'trip';
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS discreet BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS under18 BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS starts_at BIGINT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS grace_minutes INTEGER;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS late_sync_at BIGINT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS last_seen_at BIGINT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS contacts JSONB;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS route TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS car TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS clothing TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS group_size INTEGER;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS group_names TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS meet_plan TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS help_at BIGINT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS help_via TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS case_county TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS case_status TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS awaiting TEXT;
+  ALTER TABLE trips ADD COLUMN IF NOT EXISTS original_back_by BIGINT;
+  CREATE INDEX IF NOT EXISTS trips_profile ON trips (profile_id);
+
+  -- A person's settings and trusted contacts, kept on Due Back so contacts
+  -- can say yes by text. No account: the phone holds a random token.
+  CREATE TABLE IF NOT EXISTS profiles (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    under18 BOOLEAN,
+    name TEXT,
+    phone TEXT,
+    phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    pending_phone TEXT,
+    code_hash TEXT,
+    code_expires BIGINT,
+    code_sent_at BIGINT,
+    code_attempts INTEGER NOT NULL DEFAULT 0,
+    grace_minutes INTEGER NOT NULL DEFAULT 60,
+    text_checkin BOOLEAN NOT NULL DEFAULT FALSE,
+    discreet BOOLEAN NOT NULL DEFAULT FALSE,
+    delete_pending BOOLEAN NOT NULL DEFAULT FALSE
+  );
+  CREATE TABLE IF NOT EXISTS contacts (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    created_at BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('adult', 'friend')),
+    nickname TEXT,
+    word TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('waiting', 'yes', 'no', 'stopped')),
+    invited_at BIGINT NOT NULL,
+    answered_at BIGINT,
+    shared BOOLEAN NOT NULL DEFAULT FALSE
+  );
+  CREATE INDEX IF NOT EXISTS contacts_profile ON contacts (profile_id);
+  CREATE TABLE IF NOT EXISTS saved_trips (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    created_at BIGINT NOT NULL,
+    data JSONB NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS saved_trips_profile ON saved_trips (profile_id);
+  -- The sticker text path: a conversation with someone who has no app.
+  CREATE TABLE IF NOT EXISTS sms_sessions (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    sticker TEXT NOT NULL,
+    phone TEXT,
+    state TEXT NOT NULL,
+    draft JSONB NOT NULL,
+    trip_id TEXT,
+    reminded BOOLEAN NOT NULL DEFAULT FALSE
+  );
+  -- Simulated texts that aren't about one trip: codes, invites, opt-ins,
+  -- and the sticker conversations. Owned by a profile or a session.
+  CREATE TABLE IF NOT EXISTS messages (
+    id BIGSERIAL PRIMARY KEY,
+    profile_id TEXT REFERENCES profiles (id) ON DELETE CASCADE,
+    session_id TEXT REFERENCES sms_sessions (id) ON DELETE CASCADE,
+    at BIGINT NOT NULL,
+    kind TEXT NOT NULL,
+    party TEXT NOT NULL,
+    contact_id TEXT,
+    body TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS messages_profile ON messages (profile_id, id);
+  CREATE INDEX IF NOT EXISTS messages_session ON messages (session_id, id);
 `;
 
 function toTrip(row) {
@@ -52,13 +156,38 @@ function toTrip(row) {
   const t = {};
   for (const f of TRIP_FIELDS) {
     const v = row[col(f)];
-    t[f] = NUMBER_FIELDS.has(f) && v !== null && v !== undefined ? Number(v) : v;
+    if (NUMBER_FIELDS.has(f) && v !== null && v !== undefined) t[f] = Number(v);
+    else if (JSON_FIELDS.has(f) && typeof v === 'string') t[f] = JSON.parse(v);
+    else t[f] = v === undefined ? null : v;
   }
-  t.practice = !!t.practice;
-  t.contactTold = !!t.contactTold;
+  for (const f of BOOL_FIELDS) t[f] = !!t[f];
+  t.kind ||= 'trip';
+  // Trips saved before contact lists existed had one contact in columns.
+  if (!Array.isArray(t.contacts)) {
+    t.contacts = t.contactPhone ? [{
+      id: null, name: t.contactName, phone: t.contactPhone, kind: 'adult',
+      told: t.contactTold, reply: t.contactReply,
+    }] : [];
+  }
   return t;
 }
-const values = (t) => TRIP_FIELDS.map((f) => (t[f] === undefined ? null : t[f]));
+const values = (t) => TRIP_FIELDS.map((f) => {
+  const v = t[f] === undefined ? null : t[f];
+  return JSON_FIELDS.has(f) && v !== null ? JSON.stringify(v) : v;
+});
+
+const camel = (c) => c.replace(/_([a-z0-9])/g, (_, x) => x.toUpperCase());
+const NUMERIC_COLS = /(_at|_expires|_minutes|_attempts)$/;
+function fromRow(row) {
+  if (!row) return null;
+  const o = {};
+  for (const [k, v] of Object.entries(row)) {
+    o[camel(k)] = v !== null && NUMERIC_COLS.test(k) && typeof v !== 'boolean' ? Number(v) : v;
+  }
+  if (typeof o.data === 'string') o.data = JSON.parse(o.data);
+  if (typeof o.draft === 'string') o.draft = JSON.parse(o.draft);
+  return o;
+}
 
 // Queries that work inside or outside a transaction. `q` is (sql, params).
 function queries(q) {
@@ -83,6 +212,41 @@ function queries(q) {
     async addEvent(tripId, e) {
       await q('INSERT INTO events (trip_id, at, kind, party, body, data) VALUES ($1, $2, $3, $4, $5, $6)',
         [tripId, e.at, e.kind, e.party, e.body, e.data ? JSON.stringify(e.data) : null]);
+    },
+    async deleteTrip(id) {
+      await q('DELETE FROM trips WHERE id = $1', [id]);
+    },
+    // Simple tables (profiles, contacts, saved trips, sessions) go through
+    // these, with camelCase fields mapped to snake_case columns.
+    async row(table, id, forUpdate = false) {
+      const { rows } = await q(`SELECT * FROM ${table} WHERE id = $1${forUpdate ? ' FOR UPDATE' : ''}`, [id]);
+      return fromRow(rows[0]);
+    },
+    async rows(table, where, params) {
+      const { rows } = await q(`SELECT * FROM ${table} WHERE ${where} ORDER BY created_at`, params);
+      return rows.map(fromRow);
+    },
+    async put(table, obj) {
+      const keys = Object.keys(obj);
+      const cols = keys.map(col);
+      const vals = keys.map((k) => (obj[k] !== null && typeof obj[k] === 'object' ? JSON.stringify(obj[k]) : obj[k]));
+      await q(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})
+        ON CONFLICT (id) DO UPDATE SET ${cols.slice(1).map((c) => `${c} = EXCLUDED.${c}`).join(', ')}`, vals);
+    },
+    async remove(table, id) {
+      await q(`DELETE FROM ${table} WHERE id = $1`, [id]);
+    },
+    async addMessage(m) {
+      await q('INSERT INTO messages (profile_id, session_id, at, kind, party, contact_id, body) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [m.profileId || null, m.sessionId || null, m.at, m.kind, m.party, m.contactId || null, m.body]);
+    },
+    async messages(owner, id) {
+      const { rows } = await q(`SELECT * FROM messages WHERE ${owner === 'session' ? 'session_id' : 'profile_id'} = $1 ORDER BY id`, [id]);
+      return rows.map((r) => ({ id: Number(r.id), at: Number(r.at), kind: r.kind, party: r.party, contactId: r.contact_id, body: r.body }));
+    },
+    async profileTrips(profileId) {
+      const { rows } = await q('SELECT * FROM trips WHERE profile_id = $1 ORDER BY created_at', [profileId]);
+      return rows.map(toTrip);
     },
     async events(tripId) {
       const { rows } = await q('SELECT * FROM events WHERE trip_id = $1 ORDER BY id', [tripId]);
@@ -112,15 +276,25 @@ function makeStore(db) {
         "SELECT id FROM trips WHERE status = 'active' AND back_by <= $1 AND stage < 5", [now]);
       return rows.map((r) => r.id);
     },
-    // Deletes plans whose 5-minute undo window has closed, and plans never
-    // checked in whose back-by time is older than `oldestBackBy`. Events go
-    // with them.
-    async deleteExpired(now, oldestBackBy) {
+    // Deletes plans whose 5-minute undo window has closed. Events go with
+    // them. Also deletes trips nobody ever checked in on, a week after their
+    // back-by time, and sticker conversations that never became a trip.
+    async deleteExpired(now) {
       await init();
       await db.query("DELETE FROM trips WHERE status = 'safe' AND delete_at <= $1", [now]);
-      if (oldestBackBy != null) {
-        await db.query("DELETE FROM trips WHERE status = 'active' AND back_by <= $1", [oldestBackBy]);
-      }
+      await db.query("DELETE FROM trips WHERE status = 'active' AND back_by <= $1", [now - 7 * 24 * 3600 * 1000]);
+      await db.query('DELETE FROM sms_sessions WHERE trip_id IS NULL AND updated_at <= $1', [now - 24 * 3600 * 1000]);
+      // Sticker conversations whose trip has ended.
+      await db.query('DELETE FROM sms_sessions s WHERE trip_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.id = s.trip_id) AND updated_at <= $1', [now - 10 * 60 * 1000]);
+      // "Delete when the case closes": once no trip is left, the profile goes.
+      await db.query('DELETE FROM profiles p WHERE delete_pending AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.profile_id = p.id)');
+    },
+    // Sticker conversations waiting for YES for over 10 minutes.
+    async staleSessions(now) {
+      await init();
+      const { rows } = await db.query(
+        "SELECT * FROM sms_sessions WHERE state = 'confirm' AND reminded = FALSE AND updated_at <= $1", [now - 10 * 60 * 1000]);
+      return rows.map(fromRow);
     },
     async transaction(fn) {
       await init();
