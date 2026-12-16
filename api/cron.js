@@ -4,6 +4,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { openStore } from '../server/store.js';
 import { tick } from '../server/trips.js';
+import { remindSessions } from '../server/sms.js';
 
 function authorized(header) {
   const secret = process.env.CRON_SECRET;
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
   }
   const started = Date.now();
   try {
-    await tick(await openStore(), started);
+    await tick(await openStore(), started, remindSessions);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ ok: true, ms: Date.now() - started }));
   } catch (err) {
