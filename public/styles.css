@@ -264,7 +264,7 @@ dl.details.stacked dd:last-child { margin-bottom: 0; }
 
 /* Silent help: press and hold */
 .help-card { border-color: var(--border-danger); }
-.btn-row + .card, .stack + .card { margin-top: var(--spacing-lg); }
+.btn-row + .card, .stack + .card, .stack + #action-error + .card { margin-top: var(--spacing-lg); }
 .hold-wrap { margin: var(--spacing-lg) 0; }
 .hold-btn {
   --p: 0; position: relative; overflow: hidden; width: 100%; min-height: 64px;
