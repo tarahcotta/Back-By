@@ -1,9 +1,10 @@
 // Caches the app shell so Due Back opens with no signal. Trip data always
 // comes from the server; it is never cached here.
-const CACHE = 'due-back-v1';
+const CACHE = 'due-back-v2';
 const SHELL = [
   '/', '/index.html', '/app.js', '/styles.css', '/tokens.css', '/shared/stages.js',
-  '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
+  '/manifest.webmanifest',
+  '/js/core.js', '/js/hold.js', '/js/setup.js', '/js/plan.js', '/js/trip.js', '/js/settings.js', '/js/texts.js', '/js/responder.js', '/icons/icon.svg', '/icons/icon-192.png',
 ];
 
 self.addEventListener('install', (e) => {
