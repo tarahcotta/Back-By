@@ -3,3 +3,7 @@ node_modules/
 *.db-*
 .DS_Store
 .data/
+
+# Neon CLI link and pulled env (local only)
+.neon
+.env.local
