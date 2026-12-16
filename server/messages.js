@@ -125,7 +125,7 @@ export const inviteTexts = {
   // Drafted for the person to send from their own phone. Due Back never
   // texts a contact first.
   inviteAdult: (owner, c) =>
-    `${cut(owner, MAX_NAME) || 'Hi'}: I'm adding you as my check-in person on Due Back. If I'm ever late back, they'll text you. To say yes, text ${wordOf(c)} to ${DUE_BACK_NUMBER}.`,
+    `${cut(owner, MAX_NAME) || 'Hi'}: I'm adding you as my check-in person on Due Back. If I'm late back, Due Back will text you. To say yes, text ${wordOf(c)} to ${DUE_BACK_NUMBER}.`,
   inviteFriend: (owner, c) =>
     `Hi, it's ${nickOfInvite(owner, c)}. I added you as my trusted friend on Due Back, in case I'm ever late. Text ${wordOf(c)} to ${DUE_BACK_NUMBER} to say you're in.`,
 

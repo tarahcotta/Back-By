@@ -38,7 +38,17 @@ const PAIRS = [
   ['border-default', 'bg-canvas', 3, 'input and button borders'],
   ['border-danger', 'bg-canvas', 3, 'invalid input border'],
   ['border-focus', 'bg-accent-subtle', 3, 'selected chip border'],
-  ['bg-accent', 'bg-canvas', 3, 'next step marker, primary button edge'],
+  ['bg-accent', 'bg-canvas', 3, 'next step marker, primary button edge, switch on'],
+  ['text-on-accent', 'bg-danger', 4.5, 'danger button'],
+  ['text-on-accent', 'bg-danger-hover', 4.5, 'danger button, hover'],
+  ['text-on-accent', 'bg-danger-pressed', 4.5, 'danger button, pressed'],
+  ['text-on-accent', 'bg-accent', 3, 'switch knob on'],
+  ['text-accent', 'bg-surface', 4.5, 'links in cards'],
+  ['border-default', 'bg-surface', 3, 'inputs and switch inside cards'],
+  ['border-danger', 'bg-surface', 3, 'silent help hold button edge, in its card'],
+  ['border-focus', 'bg-canvas', 3, 'hold button edge, focus ring'],
+  ['text-secondary', 'bg-accent-subtle', 4.5, 'time on your own simulated texts'],
+  ['text-primary', 'bg-secondary-hover', 4.5, 'list rows, hover'],
 ];
 
 let failed = 0;
