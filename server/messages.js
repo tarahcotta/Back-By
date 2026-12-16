@@ -44,13 +44,15 @@ export const texts = {
     return `Due Back: ${nameOf(trip)} is late back${from}. Planned back by ${formatTime(trip.backBy, now, trip.timeZone)}. Reply 1 if you hear from them.`;
   },
 
-  // Step 5, with a starting point.
+  // Step 5. Due Back never contacts search and rescue or 911 (the responder
+  // handoff is simulated), so this text must never say it did. It tells the
+  // contact what they can do, with the starting point when there is one.
   contactResponders: (trip) =>
-    `Due Back: Still no check-in from ${nameOf(trip)}. We have passed their trip plan to search and rescue. We will text you when they check in.`,
+    `Due Back: No check-in yet from ${nameOf(trip)}. We don't alert search and rescue. If worried, call 911. They started at ${startOf(trip)}.`,
 
   // Step 5, without a starting point.
   contactNoResponders: (trip) =>
-    `Due Back: Still no check-in from ${nameOf(trip)}. Without a starting point we can't send search and rescue. If you are worried, call 911.`,
+    `Due Back: No check-in yet from ${nameOf(trip)}. We don't alert search and rescue. If worried, call 911.`,
 
   // "I'm safe", to anyone already contacted.
   contactSafe: (trip, now) =>

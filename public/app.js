@@ -223,7 +223,7 @@ function planScreen(errors = {}) {
 
       <fieldset>
         <legend>About you <span class="optional">(optional)</span></legend>
-        <p class="hint" id="about-hint">Your contact sees your first name. We text and call your number if you're late.</p>
+        <p class="hint" id="about-hint">Your contact sees your first name.</p>
         <div class="field">
           <label for="hikerName">Your first name</label>
           <input type="text" id="hikerName" name="hikerName" maxlength="20" autocomplete="given-name" value="${esc(d.hikerName)}">
@@ -232,6 +232,14 @@ function planScreen(errors = {}) {
           <label for="hikerPhone">Your mobile number</label>
           <input type="tel" id="hikerPhone" name="hikerPhone" inputmode="tel" autocomplete="tel-national" value="${esc(d.hikerPhone)}"${describedBy('hikerPhone', errors, false)}${invalid('hikerPhone', errors)}>
           ${fieldError('hikerPhone', errors)}
+        </div>
+        <div class="check consent">
+          <input type="checkbox" id="hikerTexts" name="hikerTexts"${d.hikerTexts ? ' checked' : ''} aria-describedby="hikerTexts-hint${errors.hikerTexts ? ' hikerTexts-error' : ''}"${invalid('hikerTexts', errors)}>
+          <div>
+            <label for="hikerTexts">Text and call me about this trip.</label>
+            <p class="hint" id="hikerTexts-hint">A text when you start, a reminder and a call if you're late, and a text when you check in. Message and data rates may apply. Reply STOP to stop. <a href="/terms">Terms of Service</a></p>
+            ${fieldError('hikerTexts', errors)}
+          </div>
         </div>
       </fieldset>
 
@@ -254,7 +262,7 @@ function planScreen(errors = {}) {
     const f = new FormData(form);
     return { ...draft(), backTime: f.get('backTime'), backDay: f.get('backDay'), startName: f.get('startName'),
       contactName: f.get('contactName'), contactPhone: f.get('contactPhone'), hikerName: f.get('hikerName'),
-      hikerPhone: f.get('hikerPhone'), practice: f.get('practice') === 'on' };
+      hikerPhone: f.get('hikerPhone'), hikerTexts: f.get('hikerTexts') === 'on', practice: f.get('practice') === 'on' };
   };
   form.addEventListener('input', (e) => {
     const d2 = read();
@@ -311,12 +319,13 @@ function validateLocally(d) {
   const digits = (v) => String(v || '').replace(/\D/g, '').replace(/^1(\d{10})$/, '$1');
   if (d.contactPhone && digits(d.contactPhone).length !== 10) errs.contactPhone = 'Enter a 10-digit phone number, like 303-555-0142.';
   if (d.hikerPhone && digits(d.hikerPhone).length !== 10) errs.hikerPhone = 'Enter a 10-digit phone number, like 303-555-0142.';
+  else if (d.hikerPhone?.trim() && !d.hikerTexts) errs.hikerTexts = 'To get texts and calls about this trip, check the box. Or leave your number blank.';
   if (d.contactName?.trim() && !d.contactPhone?.trim() && !errs.contactPhone) errs.contactPhone = `Add a phone number for ${d.contactName.trim()}, or remove their name.`;
   if (d.contactPhone?.trim() && !d.contactName?.trim()) errs.contactName = 'Add your contact\'s first name so the text makes sense to them.';
   return errs;
 }
 
-const FIELD_ORDER = ['backBy', 'startName', 'contactName', 'contactPhone', 'hikerName', 'hikerPhone'];
+const FIELD_ORDER = ['backBy', 'startName', 'contactName', 'contactPhone', 'hikerName', 'hikerPhone', 'hikerTexts'];
 function showPlanErrors(errs) {
   if (location.hash !== '#/plan') {
     pendingErrors = errs;

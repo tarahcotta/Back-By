@@ -34,6 +34,10 @@ export const STAGES = [
 ];
 
 export const UNDO_MINUTES = 5;
+// A plan that is never checked in is deleted this many days after its
+// back-by time, so phone numbers aren't kept forever. The Privacy Policy
+// (public/privacy.html) states this number; change both together.
+export const KEEP_UNCHECKED_DAYS = 7;
 export const MINUTE = 60 * 1000;
 
 export function stageDueAt(trip, stage) {

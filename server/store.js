@@ -112,10 +112,15 @@ function makeStore(db) {
         "SELECT id FROM trips WHERE status = 'active' AND back_by <= $1 AND stage < 5", [now]);
       return rows.map((r) => r.id);
     },
-    // Deletes plans whose 5-minute undo window has closed. Events go with them.
-    async deleteExpired(now) {
+    // Deletes plans whose 5-minute undo window has closed, and plans never
+    // checked in whose back-by time is older than `oldestBackBy`. Events go
+    // with them.
+    async deleteExpired(now, oldestBackBy) {
       await init();
       await db.query("DELETE FROM trips WHERE status = 'safe' AND delete_at <= $1", [now]);
+      if (oldestBackBy != null) {
+        await db.query("DELETE FROM trips WHERE status = 'active' AND back_by <= $1", [oldestBackBy]);
+      }
     },
     async transaction(fn) {
       await init();

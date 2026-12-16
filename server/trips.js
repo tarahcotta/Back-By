@@ -4,7 +4,13 @@
 // to the trip's simulated message log. Nothing here sends a real text, makes
 // a real call or contacts search and rescue or 911.
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
-import { STAGES, UNDO_MINUTES, MINUTE, stageDueAt } from '../public/shared/stages.js';
+import { STAGES, UNDO_MINUTES, KEEP_UNCHECKED_DAYS, MINUTE, stageDueAt } from '../public/shared/stages.js';
+
+const KEEP_UNCHECKED = KEEP_UNCHECKED_DAYS * 24 * 60 * MINUTE;
+
+// The words next to the hiker's checkbox, kept with each trip as a record of
+// what they agreed to. public/app.js shows the same words.
+export const HIKER_CONSENT = 'Text and call me about this trip.';
 import { texts, nameOf, formatPhone, MAX_NAME, MAX_START } from './messages.js';
 import { findTrailhead } from './trailheads.js';
 import { formatTime, validTimeZone } from './time.js';
@@ -51,6 +57,10 @@ export function validatePlan(input, now) {
     fields.contactPhone = `Add a phone number for ${contactName}, or remove their name.`;
   }
   if (contactPhone && !contactName) fields.contactName = 'Add your contact\'s first name so the text makes sense to them.';
+  // The hiker's own opt-in: a number alone is not consent to be texted.
+  if (hikerPhone && input.hikerTexts !== true && !fields.hikerPhone) {
+    fields.hikerTexts = 'To get texts and calls about this trip, check the box. Or leave your number blank.';
+  }
   if (contactPhone && hikerPhone && contactPhone === hikerPhone) {
     fields.contactPhone = 'Your contact needs a different number from yours.';
   }
@@ -96,6 +106,7 @@ export async function createTrip(store, input, now) {
   await store.transaction(async (tx) => {
     await tx.insert(trip);
     await record(tx, trip, now, 'note', 'system', 'Trip started.');
+    if (trip.hikerPhone) await record(tx, trip, now, 'note', 'system', `Hiker agreed to texts and calls about this trip: "${HIKER_CONSENT}"`);
     if (trip.hikerPhone) await record(tx, trip, now, 'text', 'hiker', texts.tripSaved(trip, now));
   });
   return { trip, token };
@@ -177,8 +188,8 @@ export async function advanceTrip(store, id, now) {
 // API request calls it for its own trip too, so an open app stays current
 // between cron runs.
 export async function tick(store, now) {
+  await store.deleteExpired(now, now - KEEP_UNCHECKED);
   for (const id of await store.dueTripIds(now)) await advanceTrip(store, id, now);
-  await store.deleteExpired(now);
 }
 
 // Loads a trip for a request: deletes it if its undo window closed, and
@@ -186,8 +197,11 @@ export async function tick(store, now) {
 export async function loadTrip(store, id, now) {
   const trip = await store.get(id);
   if (!trip) return null;
-  if (trip.status === 'safe' && trip.deleteAt <= now) {
-    await store.deleteExpired(now);
+  const expired = trip.status === 'safe'
+    ? trip.deleteAt <= now
+    : trip.backBy <= now - KEEP_UNCHECKED;
+  if (expired) {
+    await store.deleteExpired(now, now - KEEP_UNCHECKED);
     return null;
   }
   if (trip.status === 'active' && trip.backBy <= now) return advanceTrip(store, id, now);

@@ -187,3 +187,4 @@ ol.steps li.next::before { background: var(--bg-accent); color: var(--text-on-ac
   font-size: 14px; line-height: 20px;
 }
 .site-footer a { min-height: 44px; display: inline-flex; align-items: center; }
+.consent { margin-top: var(--spacing-md); }

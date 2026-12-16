@@ -19,7 +19,9 @@ const worst = {
 
 test('every text fits in one 160-character message, using plain characters', () => {
   for (const [name, fn] of Object.entries(texts)) {
-    for (const trip of [worst, { ...worst, startName: null, hikerPhone: null }]) {
+    // A starting point with no spaces is cut at exactly 30 characters.
+    const solid = { ...worst, startName: 'Xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' };
+    for (const trip of [worst, solid, { ...worst, startName: null, hikerPhone: null }]) {
       const body = fn(trip, now);
       assert.ok(body.length <= MAX_TEXT, `${name} is ${body.length} characters: ${body}`);
       assert.match(body, GSM7, `${name} has a character outside GSM-7: ${body}`);
@@ -44,4 +46,12 @@ test("texts use the phone's time zone when it sent one", () => {
   const ny = texts.nudge({ backBy: at, timeZone: 'America/New_York' }, at - 3600e3);
   assert.match(denver, /4:30 PM/);
   assert.match(ny, /6:30 PM/);
+});
+
+test('the step 5 text never claims search and rescue or 911 was contacted', () => {
+  for (const fn of [texts.contactResponders, texts.contactNoResponders]) {
+    const body = fn(worst, now);
+    assert.match(body, /We don't alert search and rescue/);
+    assert.doesNotMatch(body, /passed|handed|sent to/i);
+  }
 });
