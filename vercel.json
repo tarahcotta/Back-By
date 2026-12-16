@@ -3,6 +3,7 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
+  "cleanUrls": true,
   "crons": [
     {
       "path": "/api/cron",

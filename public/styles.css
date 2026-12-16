@@ -176,3 +176,14 @@ ol.steps li.next::before { background: var(--bg-accent); color: var(--text-on-ac
   .btn, .chip, .card, .alert, input, select { border: 1px solid CanvasText; }
   .chip[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+/* Privacy Policy and Terms of Service pages, and the footer that links to them */
+.legal h2 { margin-top: var(--spacing-2xl); }
+.legal li + li { margin-top: var(--spacing-xs); }
+.site-footer {
+  max-width: 560px; margin: 0 auto; padding: var(--spacing-lg);
+  border-top: 1px solid var(--border-subtle);
+  display: flex; flex-wrap: wrap; gap: var(--spacing-lg);
+  font-size: 14px; line-height: 20px;
+}
+.site-footer a { min-height: 44px; display: inline-flex; align-items: center; }
