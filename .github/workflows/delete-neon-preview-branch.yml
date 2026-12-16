@@ -1,0 +1,58 @@
+# Deletes the Neon database branch that the Vercel integration made for a
+# preview deployment, as soon as its pull request closes or its git branch
+# is deleted. Vercel's own cleanup waits until the preview deployment is
+# removed (up to 180 days on Pro), and until then each branch counts toward
+# the Neon free plan's branch limit, which breaks new previews.
+#
+# Needs one repository secret: NEON_API_KEY.
+name: Delete Neon preview branch
+
+on:
+  pull_request:
+    types: [closed]
+  delete:
+
+permissions: {}
+
+concurrency:
+  group: delete-neon-preview-${{ github.event.pull_request.head.ref || github.event.ref }}
+
+jobs:
+  delete:
+    # Only branches deleted here, not tags; PRs from forks have no preview.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'delete' && github.event.ref_type == 'branch')
+    runs-on: ubuntu-24.04
+    env:
+      NEON_PROJECT_ID: billowing-night-04929893 # Neon project "dueback", the live database
+      GIT_BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
+    steps:
+      # The Vercel integration names each one preview/<git branch>. A branch
+      # with no preview (or already cleaned up) is skipped, not an error.
+      - name: Find the preview branch
+        id: find
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          if [ -z "$NEON_API_KEY" ]; then
+            echo "::error::Add the NEON_API_KEY repository secret (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          name="preview/$GIT_BRANCH"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          found=$(curl -fsS --get \
+            -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" \
+            --data-urlencode "search=$name" \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches" \
+            | jq --arg n "$name" '[.branches[] | select(.name == $n)] | length')
+          echo "exists=$([ "$found" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Neon branch $name: $([ "$found" -gt 0 ] && echo found || echo 'not found, nothing to delete')"
+
+      - name: Delete it
+        if: steps.find.outputs.exists == 'true'
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ env.NEON_PROJECT_ID }}
+          branch: ${{ steps.find.outputs.name }}
+          api_key: ${{ secrets.NEON_API_KEY }}
