@@ -124,6 +124,14 @@ export async function numberScreen(errors = {}, values = {}) {
         <input type="tel" id="phone" name="phone" inputmode="tel" autocomplete="tel-national" value="${esc(values.phone ?? formatPhone(p.pendingPhone || p.phone || ''))}"${describedBy('phone', errors)}${invalid('phone', errors)}>
         ${fieldError('phone', errors)}
       </div>
+      <div class="field check">
+        <input type="checkbox" id="consent" name="consent"${values.consent ? ' checked' : ''}${describedBy('consent', errors)}${invalid('consent', errors)}>
+        <div>
+          <label for="consent">Text and call me about my trips.</label>
+          <p class="hint" id="consent-hint">A text when a trip starts and when you check in, and a reminder and a call if you're late. Message and data rates may apply. Reply STOP to stop. <a href="/terms">Terms of Service</a></p>
+          ${fieldError('consent', errors)}
+        </div>
+      </div>
       <div id="err"></div>
       <div class="stack">
         <button type="submit" class="btn btn-primary btn-block btn-large">Text me a code</button>
@@ -145,10 +153,11 @@ export async function numberScreen(errors = {}, values = {}) {
     busy(btn, 'Sending code…', async () => {
       const name = form.name.value.trim();
       const phone = form.phone.value;
+      const consent = form.consent.checked;
       try {
         await saveProfile({ name });
-        const { status, data } = await api('/api/profile/phone', { method: 'POST', body: { phone } });
-        if (status === 400) { await numberScreen(data.fields, { name, phone }); focusFirstError(data.fields, ['phone']); return; }
+        const { status, data } = await api('/api/profile/phone', { method: 'POST', body: { phone, consent } });
+        if (status === 400) { await numberScreen(data.fields, { name, phone, consent }); focusFirstError(data.fields, ['phone', 'consent']); return; }
         if (status !== 200) throw new Error('server');
         setProfile(data.profile);
         location.hash = `#/setup/verify${fromSettings ? '?back=settings' : ''}`;

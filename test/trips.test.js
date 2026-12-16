@@ -149,3 +149,11 @@ test('practice trips run the steps a minute apart', async () => {
   await tick(store, backBy + 4 * MIN);
   assert.equal((await store.get(id)).stage, 5);
 });
+
+test('a plan never checked in is deleted 7 days after its back-by time', async () => {
+  const { store, id, backBy } = await setup();
+  await tick(store, backBy + 7 * 24 * 60 * MIN - MIN);
+  assert.ok(await store.get(id), 'kept for the full 7 days');
+  await tick(store, backBy + 7 * 24 * 60 * MIN);
+  assert.equal(await store.get(id), null);
+});

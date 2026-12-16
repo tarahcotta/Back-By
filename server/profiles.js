@@ -123,9 +123,17 @@ export async function updateProfile(store, id, input) {
 }
 
 // Step 1 of checking a number: a 6-digit code, sent by (simulated) text.
-export async function sendCode(store, id, phone, now) {
+// The words next to the checkbox on the number screen. A number alone is not
+// consent to be texted, so the box must be checked, and these words are kept
+// with the profile as a record of what the person agreed to.
+export const TEXTS_CONSENT = 'Text and call me about my trips.';
+
+export async function sendCode(store, id, phone, now, consent = false) {
   const d = phoneDigits(phone);
-  if (!d) throw new InputError({ phone: 'Enter a 10-digit mobile number, like 303-555-0142.' });
+  const fields = {};
+  if (!d) fields.phone = 'Enter a 10-digit mobile number, like 303-555-0142.';
+  if (consent !== true) fields.consent = 'To get texts and calls about your trips, check the box.';
+  if (Object.keys(fields).length) throw new InputError(fields);
   return withProfile(store, id, async (tx, p) => {
     if (p.codeSentAt && p.pendingPhone === d && now - p.codeSentAt < RESEND_SECONDS * 1000) {
       throw new InputError({ phone: `Wait ${Math.ceil((RESEND_SECONDS * 1000 - (now - p.codeSentAt)) / 1000)} seconds before asking for another code.` });
@@ -136,6 +144,7 @@ export async function sendCode(store, id, phone, now) {
     p.codeExpires = now + CODE_MINUTES * MINUTE;
     p.codeSentAt = now;
     p.codeAttempts = 0;
+    await say(tx, p, now, 'note', 'system', `Agreed to texts and calls about trips for ${d}: "${TEXTS_CONSENT}"`);
     await say(tx, p, now, 'text', 'me', inviteTexts.code(code));
   });
 }

@@ -140,7 +140,7 @@ async function api(store, req, res, path, parts, now) {
     if (!needProfile()) return;
     const action = parts[2];
     if (action === 'update') await updateProfile(store, profile.id, body);
-    else if (action === 'phone') await sendCode(store, profile.id, body.phone, now);
+    else if (action === 'phone') await sendCode(store, profile.id, body.phone, now, body.consent);
     else if (action === 'verify') await verifyCode(store, profile.id, body.code, now);
     else if (action === 'delete') return json(res, 200, await deleteProfile(store, profile, now, { whenClosed: !!body.whenClosed }));
     else if (action === 'text') {

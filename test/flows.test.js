@@ -27,15 +27,19 @@ async function withProfile(extra = {}) {
 
 test('verifying a number: a code by simulated text, five tries, then it expires', async () => {
   const { store, profile } = await withProfile();
-  await sendCode(store, profile.id, '720-555-0118', T0);
-  const [msg] = await store.messages('profile', profile.id);
-  const code = msg.body.match(/\d{6}/)[0];
+  await sendCode(store, profile.id, '720-555-0118', T0, true);
+  const msgs = await store.messages('profile', profile.id);
+  assert.ok(msgs.some((m) => m.kind === 'note' && /Agreed to texts and calls/.test(m.body)), 'consent is recorded');
+  const code = msgs.find((m) => m.kind === 'text').body.match(/\d{6}/)[0];
   await assert.rejects(verifyCode(store, profile.id, '000000' === code ? '111111' : '000000', T0), /Invalid/);
   await verifyCode(store, profile.id, code, T0 + MIN);
   const p = await row(store, 'profiles', profile.id);
   assert.equal(p.phone, '7205550118');
   assert.equal(p.phoneVerified, true);
-  await assert.rejects(sendCode(store, profile.id, 'abc', T0), /Invalid/);
+  await assert.rejects(sendCode(store, profile.id, 'abc', T0, true), /Invalid/);
+  // A number alone is not consent: the box must be checked.
+  await assert.rejects(sendCode(store, profile.id, '720-555-0118', T0 + 60e3),
+    (err) => err.fields?.consent !== undefined && err.fields.phone === undefined);
 });
 
 test('a contact is only texted after they text the pairing word back', async () => {
