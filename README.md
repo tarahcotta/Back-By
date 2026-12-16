@@ -50,19 +50,40 @@ Open questions:
 
 ## Proof of concept
 
-Live at [duebackco.org](https://www.duebackco.org). A web app you can install on a phone. It proves the core hiker loop end to end:
+Live at [duebackco.org](https://www.duebackco.org). A web app you can install on a phone. It runs every flow in the design, with all texts, calls and responder hand-offs simulated.
 
-1. **Plan a trip.** Back-by time (the only required field), starting point, a contact, and your own name and number.
-2. **Check the plan.** "Who will check on you" shows each escalation step with its clock time and the likely responder.
-3. **Start the trip** and watch it run: time left, "I'm safe", "Add 30 minutes" and "Add 1 hour".
-4. **End it with "I'm safe".** Escalation stops, anyone already texted is told, and a "Reopen trip" button stays for 5 minutes. Reopening alerts nobody. After 5 minutes the plan and its messages are deleted.
-5. **If you're late,** the server-side clock runs the five steps from the brief, even if the phone is off: grace period, reminder, text to contact, automated call, hand-off to responders. With no starting point, responders are never alerted and the contact is told why.
+**Planning and the trip**
 
-A **practice trip** runs the steps 1 minute apart so you can watch the whole thing.
+1. **First run.** "Are you under 18?", your name and number (checked with a 6-digit code), someone to tell first, and a practice of the silent-help buzz. No account: a random key stays on the phone.
+2. **Plan a trip,** now or ahead. Only the back-by time is required. Starting point, contacts, route, car, clothing and group (size, first names, where you'll meet) are optional. "Who will check on you" shows each step with its clock time and the likely responder.
+3. **On the trip:** time left, "I'm safe", add time, edit the plan, cancel ("I didn't go"), and send your plan to a contact from your own phone.
+4. **Silent help.** Hold 2 seconds (mouse, touch, Space or Enter) to hand your plan to responders with no sound and no call. "Can't hold? Tap instead" opens a visible confirm. Contacts aren't texted.
+5. **Walk home.** A 15, 30, 45 or custom-minute timer with its own shorter steps, and **discreet mode**: the screen is a plain timer with no Due Back name, holding the digits sends silent help, and texts to you just say "Timer".
+6. **Groups.** One check-in covers everyone. "We're all safe" asks if everyone is back; "Someone's missing" offers 911 and sending the group's plan now.
+7. **End it with "I'm safe".** Steps stop, anyone already texted is told, "Reopen trip" stays for 5 minutes, then the plan is deleted. You can save the trip to reuse its details.
+8. **If you're late,** the server-side clock runs the five steps even if the phone is off: grace period, reminder, text to contacts who said yes, automated call, hand-off to responders. With no starting point, responders are never alerted.
+
+**Contacts and teens**
+
+- Due Back never texts a contact first. You send the invite from your phone; the contact texts the pairing word back to say yes. Invites end after 7 days. STOP, START and NO work at any time. Removing a contact is silent.
+- Under 18: a plain-English promise and the full confidentiality rules, then a trusted adult or a trusted friend who isn't on the trip. Friends see your chosen nickname and code word, never your number, and can only reply 1 or 2. A friend's answer goes in the responder packet and never pauses the steps. Reply OK2 to any text to get help without anyone knowing.
+
+**No signal**
+
+- A plan that can't save stays on the phone as "Not started", retries every 15 seconds, and offers the plan as a text (under 160 characters, no link).
+- Saved ahead, the server starts the clock at your start time and asks "Did you go?" if you never check in.
+- If the plan only saves after its back-by time, the original time stands: contacts are texted at once and responders get it 30 minutes later.
+- Settings has a practice switch, "Pretend this phone has no signal", to try these.
+
+**Settings:** contacts, saved trips, grace time (30 minutes, 1 hour or 2 hours), text check-in, your number, privacy, and **delete my data** (blocked with an explanation while responders have an open case).
+
+**Other ways in:** the **sticker text path** (A trailhead, B bus stop web form, C discreet) for people without the app, and the **responder console** (sign in, open alerts, trip packet with updates and contact attempts, accept, transfer to another county, close the case, which deletes the plan).
+
+A **practice trip** runs the steps 1 minute apart so you can watch them all.
 
 ### What's simulated
 
-Nothing real is sent. Every text and call is written to the trip's message log, shown on the **Simulated texts** screen with its character count. You can reply SAFE or REOPEN as the hiker, or 1 as the contact. The **Simulated responder screen** shows the trip packet a county team would get, under a banner saying nobody at search and rescue or 911 was contacted. The only real action is "Call 911" on the Get help screen, which opens the phone's dialer.
+Nothing real is sent. Every text and call is written to a message log, shown on the **Simulated texts** screen with its character count, where you can reply as yourself or as a contact (SAFE, TIME, HELP then SEND, OK2, STOP, REOPEN, 1, 2). Due Back's number, 720-555-0199, is a placeholder. The responder console only shows trips made on that phone, under a banner saying nobody at search and rescue or 911 was contacted. The only real actions are "Call 911" and the 988 crisis line on Get help, which open the phone's dialer.
 
 ### Run it locally
 
@@ -71,7 +92,7 @@ Needs Node.js 22.13 or later.
 ```sh
 npm install
 npm start          # http://localhost:3000
-npm test           # escalation, locking, undo, deletion and text-length tests
+npm test           # escalation, every flow, deletion and text-length tests
 npm run contrast   # WCAG AA check of every color pair, Light and Dark
 npm run tokens     # rebuild public/tokens.css from design/tokens.json
 ```
@@ -93,7 +114,7 @@ Set up once:
 
 ### Stack, and why
 
-- **Node.js with no framework.** The server is about 700 lines across `server/` and `api/`, and its only package is `pg`, the standard Postgres driver.
+- **Node.js with no framework.** The server is plain Node across `server/` and `api/`, and its only package is `pg`, the standard Postgres driver.
 - **Postgres** (Neon on Vercel, PGlite locally). Each trip is locked while a step runs, so the cron and a phone tapping "I'm safe" at the same moment can't both act on it.
 - **Plain HTML, CSS and JavaScript, no build step.** The app is a progressive web app: it installs to the home screen and opens with no signal. Any designer can read and edit it.
 - **The server-side clock** is a Vercel cron that runs every minute (a 5-second loop when run locally). It runs every due step for every active trip. Each step runs once, because the trip records how far it got. Any request from the app also runs its own trip's due steps, so practice trips stay on time while the app is open.
@@ -101,7 +122,7 @@ Set up once:
 
 ### Left out on purpose
 
-Teen setup, trusted friends, groups, the full responder console, walk-home timings, the offline "plan ahead" and late-sync rules, location, push notifications, accounts, real texts and real calls. Phone numbers are US 10-digit only. Contacts are not asked to opt in yet: that's needed before any real text is sent.
+Location, push notifications, accounts, real texts and real calls. Phone numbers are US 10-digit only.
 
 ### Known gaps
 
@@ -109,6 +130,8 @@ Teen setup, trusted friends, groups, the full responder console, walk-home timin
 - With the app closed, a practice step can run up to a minute late, because the cron runs once a minute.
 - Reopening a trip after the contact was told "safe" lets later steps run again with no new explanation to the contact.
 - Trailhead counties in `server/trailheads.js` are a sample list to verify.
+- Discreet mode makes no screen-reader announcement when silent help is sent, so nobody nearby hears it. Only the vibration confirms it, and iPhone Safari doesn't support vibration. This needs testing with screen-reader users.
+- Under-13s aren't handled differently (a known COPPA gap, accepted for now).
 
 ## What's in this repo
 
@@ -116,7 +139,7 @@ Teen setup, trusted friends, groups, the full responder console, walk-home timin
 | --- | --- |
 | `server/` | API, clock, text templates, Postgres storage |
 | `api/` | Vercel functions: the API and the once-a-minute cron |
-| `public/` | The phone app, service worker and icons |
+| `public/` | The phone app (`app.js` routes, screens in `public/js/`), service worker and icons |
 | `public/shared/stages.js` | The five escalation steps and their timings, used by both sides |
 | `design/tokens.json` | State-Complete design tokens |
 | `test/` | Tests for escalation, locking, undo, deletion and text length |

@@ -1,0 +1,475 @@
+{
+ "version": 1,
+ "updated": "2026-12-14",
+ "reserved_keywords": [
+  "CANCEL",
+  "END",
+  "HELP",
+  "INFO",
+  "NO",
+  "QUIT",
+  "SAFE",
+  "START",
+  "STOP",
+  "TIME",
+  "UNSUBSCRIBE",
+  "YES"
+ ],
+ "words": [
+  {
+   "word": "ALPACA",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "APRICOT",
+   "category": "fruit_veg",
+   "letters": 7
+  },
+  {
+   "word": "BADGER",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "BAGEL",
+   "category": "object",
+   "letters": 5
+  },
+  {
+   "word": "BANJO",
+   "category": "object",
+   "letters": 5
+  },
+  {
+   "word": "BEAVER",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "BEETLE",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "BUCKET",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "BUTTON",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "CAMEL",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "CANDLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "CARROT",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "CELERY",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "CLOVE",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "COBALT",
+   "category": "color",
+   "letters": 6
+  },
+  {
+   "word": "COMET",
+   "category": "weather_sky",
+   "letters": 5
+  },
+  {
+   "word": "COMPASS",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "COPPER",
+   "category": "color",
+   "letters": 6
+  },
+  {
+   "word": "CORAL",
+   "category": "color",
+   "letters": 5
+  },
+  {
+   "word": "CRAYON",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "CRIMSON",
+   "category": "color",
+   "letters": 7
+  },
+  {
+   "word": "DOLPHIN",
+   "category": "animal",
+   "letters": 7
+  },
+  {
+   "word": "FERRET",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "FIG",
+   "category": "fruit_veg",
+   "letters": 3
+  },
+  {
+   "word": "FINCH",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "GECKO",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "GIRAFFE",
+   "category": "animal",
+   "letters": 7
+  },
+  {
+   "word": "GUAVA",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "HAMMOCK",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "HAMSTER",
+   "category": "animal",
+   "letters": 7
+  },
+  {
+   "word": "HERON",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "HIPPO",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "IGUANA",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "INDIGO",
+   "category": "color",
+   "letters": 6
+  },
+  {
+   "word": "KAZOO",
+   "category": "object",
+   "letters": 5
+  },
+  {
+   "word": "KETTLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "KIWI",
+   "category": "animal",
+   "letters": 4
+  },
+  {
+   "word": "KOALA",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "LADDER",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "LANTERN",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "LEMON",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "LEMUR",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "LIME",
+   "category": "fruit_veg",
+   "letters": 4
+  },
+  {
+   "word": "LLAMA",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "MANGO",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "MAPLE",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "MARBLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "MAROON",
+   "category": "color",
+   "letters": 6
+  },
+  {
+   "word": "MELON",
+   "category": "fruit_veg",
+   "letters": 5
+  },
+  {
+   "word": "MITTEN",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "MUFFIN",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "NOODLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "NUTMEG",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "OCHRE",
+   "category": "color",
+   "letters": 5
+  },
+  {
+   "word": "ORBIT",
+   "category": "weather_sky",
+   "letters": 5
+  },
+  {
+   "word": "OTTER",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "PANDA",
+   "category": "animal",
+   "letters": 5
+  },
+  {
+   "word": "PAPAYA",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "PARROT",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "PENCIL",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "PENGUIN",
+   "category": "animal",
+   "letters": 7
+  },
+  {
+   "word": "PEPPER",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "PIANO",
+   "category": "object",
+   "letters": 5
+  },
+  {
+   "word": "PILLOW",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "PLANET",
+   "category": "weather_sky",
+   "letters": 6
+  },
+  {
+   "word": "PRETZEL",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "PUFFIN",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "PUMPKIN",
+   "category": "fruit_veg",
+   "letters": 7
+  },
+  {
+   "word": "PUZZLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "RABBIT",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "RADISH",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "ROCKET",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "SILVER",
+   "category": "color",
+   "letters": 6
+  },
+  {
+   "word": "SPARROW",
+   "category": "animal",
+   "letters": 7
+  },
+  {
+   "word": "SPOON",
+   "category": "object",
+   "letters": 5
+  },
+  {
+   "word": "TEAL",
+   "category": "color",
+   "letters": 4
+  },
+  {
+   "word": "TEAPOT",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "TICKET",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "TOASTER",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "TOMATO",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "TOUCAN",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "TRUMPET",
+   "category": "object",
+   "letters": 7
+  },
+  {
+   "word": "TUBA",
+   "category": "object",
+   "letters": 4
+  },
+  {
+   "word": "TURNIP",
+   "category": "fruit_veg",
+   "letters": 6
+  },
+  {
+   "word": "TURTLE",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "VIOLIN",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "WAFFLE",
+   "category": "object",
+   "letters": 6
+  },
+  {
+   "word": "WALRUS",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "WOMBAT",
+   "category": "animal",
+   "letters": 6
+  },
+  {
+   "word": "YOYO",
+   "category": "object",
+   "letters": 4
+  },
+  {
+   "word": "ZEBRA",
+   "category": "animal",
+   "letters": 5
+  }
+ ]
+}

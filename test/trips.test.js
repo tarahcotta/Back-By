@@ -137,7 +137,7 @@ test('text replies: SAFE and REOPEN from the hiker; a contact reply never pauses
   await receiveReply(store, id, 'contact', '1', backBy + 77 * MIN);
   await tick(store, backBy + 135 * MIN);
   const [handoff] = await of(store, id, 'responder');
-  assert.equal(handoff.data.contactReply, '1');
+  assert.equal(handoff.data.replies[0].reply, '1');
   await receiveReply(store, id, 'hiker', 'safe', backBy + 140 * MIN);
   assert.equal((await store.get(id)).status, 'safe');
   await receiveReply(store, id, 'hiker', 'REOPEN', backBy + 141 * MIN);
