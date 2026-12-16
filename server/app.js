@@ -54,6 +54,8 @@ async function serveStatic(req, res) {
   const url = new URL(req.url, 'http://x');
   let path = decodeURIComponent(url.pathname);
   if (path === '/') path = '/index.html';
+  // Pages like /privacy are served from privacy.html, as on Vercel (cleanUrls).
+  else if (!extname(path)) path += '.html';
   const file = normalize(join(PUBLIC, path));
   if (!file.startsWith(PUBLIC)) return send(res, 404, 'Not found');
   try {
