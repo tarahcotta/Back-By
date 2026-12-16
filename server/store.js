@@ -323,6 +323,9 @@ export async function openPostgres(connectionString) {
   const { default: pg } = await import('pg');
   pg.types.setTypeParser(20, (v) => Number(v)); // BIGINT millisecond times
   const pool = new pg.Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000 });
+  // An idle connection the server closes (Neon scales to zero) emits
+  // 'error' on the pool. Without a listener that crashes the process.
+  pool.on('error', (err) => console.error('Idle database connection closed', err.message));
   return makeStore({
     exec: (sql) => pool.query(sql),
     query: (sql, params) => pool.query(sql, params),

@@ -275,6 +275,9 @@ export async function sessionView(store, s, now) {
 export async function remindSessions(store, now) {
   for (const s of await store.staleSessions(now)) {
     await update(store, s.id, async (tx, row) => {
+      // Two clocks can pick the same session; the row is locked here, so
+      // the second one sees reminded and stops.
+      if (row.reminded) return;
       row.reminded = true;
       await say(tx, row, now, 'text', 'me', smsTexts.notActive());
     });

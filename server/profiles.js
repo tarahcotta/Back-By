@@ -3,13 +3,14 @@
 // trip. Contacts say yes by texting a pairing word; Due Back never texts a
 // contact first.
 import { randomInt, createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { InputError, hash, newId, checkToken, change, record, firstNames } from './trips.js';
 import { inviteTexts, contactTexts, cut, MAX_NAME, MAX_WORD, MAX_DETAIL, MAX_START } from './messages.js';
 import { phoneDigits } from './parse.js';
 import { GRACE_CHOICES, MINUTE } from '../public/shared/stages.js';
 
-const WORDS = JSON.parse(readFileSync(new URL('./data/code-words.json', import.meta.url)));
+// Imported rather than read from disk so a bundler (the Neon Function's)
+// carries the list along.
+import WORDS from './data/code-words.json' with { type: 'json' };
 export const CODE_WORDS = WORDS.words.map((w) => w.word);
 // Words the text check-in script and this app use as commands.
 const RESERVED = new Set([...WORDS.reserved_keywords, 'TRIP', 'REOPEN', 'SEND', 'OK2', 'EDIT', 'SKIP', 'NONE', 'CALL', 'RULES']);
